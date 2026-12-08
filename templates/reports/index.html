@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Analytics · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Workforce Analytics &amp; Reports</h1>
+    <p class="text-muted small mb-0">
+      Reporting Period: <strong>{{ start_date.strftime('%d %b %Y') }} – {{ today.strftime('%d %b %Y') }}</strong> ({{ days_range }} days)
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 no-print">
+    <a href="{{ url_for('reports.export_csv', department_id=dept_id) }}" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="download" style="width:15px;height:15px;"></i> Export CSV
+    </a>
+    <button type="button" onclick="window.print()" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="printer" style="width:15px;height:15px;"></i> Print / Save PDF
+    </button>
+  </div>
+</div>
+
+<div class="alert alert-info small py-2 mb-3">
+  <strong>Demonstration Data Notice:</strong> Metrics below reflect simulated fictional HR Connect records for the selected reporting window.
+</div>
+
+<!-- Filter Form -->
+<div class="hc-card p-3 mb-4 no-print">
+  <form method="get" action="{{ url_for('reports.index') }}" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold mb-1">Department Scope</label>
+      <select name="department_id" class="form-select form-select-sm">
+        <option value="">All Departments</option>
+        {% for d in departments %}
+        <option value="{{ d.id }}" {% if dept_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold mb-1">Reporting Window</label>
+      <select name="days" class="form-select form-select-sm">
+        <option value="14" {% if days_range == 14 %}selected{% endif %}>Last 14 Days</option>
+        <option value="30" {% if days_range == 30 %}selected{% endif %}>Last 30 Days</option>
+        <option value="90" {% if days_range == 90 %}selected{% endif %}>Last 90 Days</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Apply Filter</button>
+    </div>
+  </form>
+</div>
+
+<!-- Top KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="hc-kpi-card"><div class="hc-kpi-label">Headcount</div><div class="hc-kpi-value">{{ total_headcount }}</div><div class="small text-muted">{{ active_count }} Active</div></div></div>
+  <div class="col-6 col-lg-3"><div class="hc-kpi-card"><div class="hc-kpi-label">Turnover Rate</div><div class="hc-kpi-value">{{ turnover_rate }}%</div><div class="small text-muted">Simulated baseline</div></div></div>
+  <div class="col-6 col-lg-3"><div class="hc-kpi-card"><div class="hc-kpi-label">Onboarding Progress</div><div class="hc-kpi-value">{{ ob_pct }}%</div><div class="small text-muted">{{ ob_done }} / {{ ob_total }} tasks</div></div></div>
+  <div class="col-6 col-lg-3"><div class="hc-kpi-card"><div class="hc-kpi-label">Reviews Completed</div><div class="hc-kpi-value">{{ perf_stats['Completed'] }}</div><div class="small text-muted">Active appraisal cycle</div></div></div>
+</div>
+
+<!-- Charts Grid -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="hc-card p-3">
+      <h2 class="h6 fw-bold mb-3">Department Headcount Distribution</h2>
+      <canvas id="repDeptChart" height="190"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="hc-card p-3">
+      <h2 class="h6 fw-bold mb-3">Recruitment Funnel Progress</h2>
+      <canvas id="repFunnelChart" height="190"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="hc-card p-3">
+      <h2 class="h6 fw-bold mb-3">Attendance Breakdown ({{ days_range }}d)</h2>
+      <canvas id="repAttChart" height="190"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="hc-card p-3">
+      <h2 class="h6 fw-bold mb-3">Approved Leave Utilisation &amp; Performance Status</h2>
+      <canvas id="repPerfChart" height="190"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Filtered Employee Summary Table -->
+<div class="hc-card">
+  <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">Filtered Workforce Roster ({{ filtered_emps|length }})</h2></div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Designation</th><th>Status</th><th>Joined</th></tr></thead>
+      <tbody>
+        {% for e in filtered_emps %}
+        <tr>
+          <td class="small">{{ e.employee_code }}</td>
+          <td class="small fw-semibold">{{ e.full_name }}</td>
+          <td class="small">{{ e.department.name }}</td>
+          <td class="small">{{ e.designation.title }}</td>
+          <td><span class="hc-badge hc-badge-muted">{{ e.status }}</span></td>
+          <td class="small">{{ e.joining_date.strftime('%d %b %Y') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const c = window.HRConnectTheme.getColors();
+  new Chart(document.getElementById('repDeptChart'), {
+    type: 'bar',
+    data: { labels: {{ dept_labels|tojson }}, datasets: [{ label: 'Staff', data: {{ dept_counts|tojson }}, backgroundColor: c.primary, borderRadius: 6 }] },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: c.muted }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: c.muted }, grid: { color: c.grid } } } }
+  });
+  new Chart(document.getElementById('repFunnelChart'), {
+    type: 'bar',
+    data: { labels: {{ funnel_stages|tojson }}, datasets: [{ label: 'Candidates', data: {{ funnel_counts|tojson }}, backgroundColor: c.teal, borderRadius: 6 }] },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: c.muted }, grid: { display: false } }, y: { beginAtZero: true, ticks: { stepSize: 1, color: c.muted }, grid: { color: c.grid } } } }
+  });
+  new Chart(document.getElementById('repAttChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Present', 'Late', 'Absent', 'On Leave'],
+      datasets: [{ data: [{{ att_stats['Present'] }}, {{ att_stats['Late'] }}, {{ att_stats['Absent'] }}, {{ att_stats['On Leave'] }}], backgroundColor: [c.success, c.warning, c.danger, c.primary] }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: c.muted } } } }
+  });
+  new Chart(document.getElementById('repPerfChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Leave: Annual (d)', 'Leave: Sick (d)', 'Leave: Personal (d)', 'Perf: Completed', 'Perf: Self-Sub'],
+      datasets: [{
+        label: 'Count / Days',
+        data: [{{ leave_counts[0] }}, {{ leave_counts[1] }}, {{ leave_counts[2] }}, {{ perf_stats['Completed'] }}, {{ perf_stats['Self-Submitted'] }}],
+        backgroundColor: [c.teal, c.warning, c.primary, c.success, '#8B5CF6'],
+        borderRadius: 6
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: c.muted }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: c.muted }, grid: { color: c.grid } } } }
+  });
+})();
+</script>
+{% endblock %}

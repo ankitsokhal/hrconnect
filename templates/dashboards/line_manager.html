@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Team Dashboard · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Team Leadership Hub · {{ current_user.full_name }}</h1>
+    <p class="text-muted small mb-0">Direct Reports Attendance, Approvals &amp; Appraisals · {{ today.strftime('%A, %d %B %Y') }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('leave.index') }}" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="check-square" style="width:15px;height:15px;"></i> Approval Centre ({{ pending_approvals|length }})
+    </a>
+    <a href="{{ url_for('performance.index') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="target" style="width:15px;height:15px;"></i> Team Reviews
+    </a>
+  </div>
+</div>
+
+<!-- Line Manager KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Team Members</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-primary-soft); color:var(--hc-primary);">
+          <i data-lucide="users" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ team_members|length }}</div>
+      <div class="small text-muted mt-1">Direct reports</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Present Today</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-success-soft); color:var(--hc-success);">
+          <i data-lucide="user-check" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ present_today }}</div>
+      <div class="small text-muted mt-1">Checked in or active</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">On Leave Today</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-teal-soft); color:var(--hc-teal);">
+          <i data-lucide="palmtree" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ on_leave_today }}</div>
+      <div class="small text-muted mt-1">Approved absences</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Pending Approvals</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-warning-soft); color:var(--hc-warning);">
+          <i data-lucide="clock-alert" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ pending_approvals|length }}</div>
+      <div class="small text-muted mt-1">Team leave requests</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Team Attendance Trend (Recent Weekdays)</h2>
+      </div>
+      <div class="p-3">
+        <canvas id="mgrAttendanceChart" height="190"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Pending Leave Approval Queue</h2>
+        <a href="{{ url_for('leave.index') }}" class="small">Full Queue</a>
+      </div>
+      <div class="p-3">
+        {% if pending_approvals %}
+          {% for req in pending_approvals %}
+          <div class="p-3 rounded border mb-2">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <div>
+                <div class="fw-semibold small">{{ req.employee.full_name }}</div>
+                <div class="text-muted" style="font-size:0.75rem;">
+                  {{ req.leave_type }} · {{ req.start_date.strftime('%d %b') }} – {{ req.end_date.strftime('%d %b') }} ({{ req.days_requested|int }}d)
+                </div>
+              </div>
+              <span class="hc-badge hc-badge-warning">Pending</span>
+            </div>
+            <p class="small text-muted mb-2">{{ req.reason }}</p>
+            <div class="d-flex gap-2">
+              <form method="post" action="{{ url_for('leave.decision', req_id=req.id) }}">
+                <input type="hidden" name="decision" value="approve">
+                <input type="hidden" name="next" value="{{ url_for('dashboard.index') }}">
+                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+              </form>
+              <form method="post" action="{{ url_for('leave.decision', req_id=req.id) }}">
+                <input type="hidden" name="decision" value="reject">
+                <input type="hidden" name="next" value="{{ url_for('dashboard.index') }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-muted small py-4 text-center">No pending leave requests from your team.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Team Performance & Today's Roster -->
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="hc-card">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">My Direct Reports Today</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Role</th>
+              <th>Today</th>
+              <th class="text-end">Profile</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in team_members %}
+            {% set rec = team_attendance_today.get(m.id) %}
+            <tr>
+              <td class="fw-semibold small">{{ m.full_name }}</td>
+              <td class="small text-muted">{{ m.designation.title }}</td>
+              <td>
+                {% if rec %}
+                  <span class="hc-badge {% if rec.status == 'Present' %}hc-badge-success{% elif rec.status == 'Late' %}hc-badge-warning{% else %}hc-badge-primary{% endif %}">{{ rec.status }}</span>
+                {% else %}
+                  <span class="hc-badge hc-badge-muted">Not Checked In</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <a href="{{ url_for('employees.profile', emp_id=m.id) }}" class="btn btn-sm btn-outline-secondary">View</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Performance Review Tracker</h2>
+      </div>
+      <div class="p-3">
+        {% for rev in team_reviews %}
+        <div class="d-flex justify-content-between align-items-center p-2 rounded border mb-2">
+          <div>
+            <div class="fw-semibold small">{{ rev.employee.full_name }}</div>
+            <div class="text-muted" style="font-size:0.75rem;">{{ rev.cycle.name }} · {{ rev.average_progress }}% goals</div>
+          </div>
+          <a href="{{ url_for('performance.review_detail', review_id=rev.id) }}" class="btn btn-sm btn-outline-primary">
+            {{ 'Evaluate' if rev.status == 'Self-Submitted' else rev.status }}
+          </a>
+        </div>
+        {% else %}
+          <div class="text-muted small">No active performance reviews for direct reports.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const c = window.HRConnectTheme.getColors();
+  new Chart(document.getElementById('mgrAttendanceChart'), {
+    type: 'line',
+    data: {
+      labels: {{ chart_days|tojson }},
+      datasets: [{
+        label: 'Team Members Present',
+        data: {{ chart_present|tojson }},
+        borderColor: c.primary,
+        backgroundColor: 'rgba(79,70,229,0.12)',
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: c.muted } },
+        y: { beginAtZero: true, ticks: { stepSize: 1, color: c.muted }, grid: { color: c.grid } }
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

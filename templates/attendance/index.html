@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Attendance Management · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Attendance &amp; Working Hours</h1>
+    <p class="text-muted small mb-0">{{ month_name }} {{ year }} · Simulated demonstration attendance records</p>
+  </div>
+  <div>
+    {% if not today_record or not today_record.check_in_time %}
+      <form method="post" action="{{ url_for('attendance.check_in') }}">
+        <button type="submit" class="btn btn-teal fw-semibold d-inline-flex align-items-center gap-2">
+          <i data-lucide="log-in" style="width:16px;height:16px;"></i> Check In for Today
+        </button>
+      </form>
+    {% elif not today_record.check_out_time %}
+      <form method="post" action="{{ url_for('attendance.check_out') }}">
+        <button type="submit" class="btn btn-warning fw-semibold d-inline-flex align-items-center gap-2">
+          <i data-lucide="log-out" style="width:16px;height:16px;"></i> Check Out (In: {{ today_record.check_in_time.strftime('%H:%M') }})
+        </button>
+      </form>
+    {% else %}
+      <span class="hc-badge hc-badge-success px-3 py-2">
+        Completed Today · {{ today_record.check_in_time.strftime('%H:%M') }} – {{ today_record.check_out_time.strftime('%H:%M') }} ({{ today_record.hours_worked }}h)
+      </span>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Monthly Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="hc-kpi-card"><div class="hc-kpi-label">Present Days</div><div class="hc-kpi-value text-success">{{ summary.present }}</div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="hc-kpi-card"><div class="hc-kpi-label">Late Arrivals</div><div class="hc-kpi-value text-warning">{{ summary.late }}</div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="hc-kpi-card"><div class="hc-kpi-label">Absences / Leave</div><div class="hc-kpi-value text-danger">{{ summary.absent + summary.leave }}</div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="hc-kpi-card"><div class="hc-kpi-label">Logged Hours</div><div class="hc-kpi-value text-primary">{{ summary.total_hours }}h</div></div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Monthly Calendar -->
+  <div class="col-lg-7">
+    <div class="hc-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">{{ month_name }} {{ year }} Attendance Calendar</h2>
+        <div class="small text-muted">Mon–Sun</div>
+      </div>
+      <div class="hc-cal-grid mb-1 text-center small fw-semibold text-muted">
+        <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+      </div>
+      <div class="hc-cal-grid">
+        {% for cell in calendar_days %}
+          {% if cell is none %}
+            <div class="hc-cal-cell opacity-25"></div>
+          {% else %}
+            <div class="hc-cal-cell {% if cell.is_today %}today{% endif %}">
+              <div class="d-flex justify-content-between">
+                <span class="fw-semibold">{{ cell.day }}</span>
+                {% if cell.record %}
+                  <span class="badge {% if cell.record.status == 'Present' %}bg-success{% elif cell.record.status == 'Late' %}bg-warning text-dark{% elif cell.record.status == 'On Leave' %}bg-info{% else %}bg-danger{% endif %}" style="font-size:0.6rem;">
+                    {{ cell.record.status[:3] }}
+                  </span>
+                {% endif %}
+              </div>
+              {% if cell.record and cell.record.hours_worked %}
+                <div class="text-muted mt-1" style="font-size:0.68rem;">{{ cell.record.hours_worked }}h</div>
+              {% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Personal History Table -->
+  <div class="col-lg-5">
+    <div class="hc-card h-100">
+      <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">My Recent Logs</h2></div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Date</th><th>In / Out</th><th>Hrs</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for r in my_records[:10] %}
+            <tr>
+              <td class="small">{{ r.work_date.strftime('%d %b (%a)') }}</td>
+              <td class="small">{{ r.check_in_time.strftime('%H:%M') if r.check_in_time else '—' }} / {{ r.check_out_time.strftime('%H:%M') if r.check_out_time else '—' }}</td>
+              <td class="small">{{ r.hours_worked }}h</td>
+              <td><span class="hc-badge {% if r.status == 'Present' %}hc-badge-success{% elif r.status == 'Late' %}hc-badge-warning{% elif r.status == 'On Leave' %}hc-badge-primary{% else %}hc-badge-danger{% endif %}">{{ r.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted small py-3">No attendance logs this month.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if team_records %}
+<div class="hc-card">
+  <div class="hc-card-header">
+    <h2 class="h6 fw-bold mb-0">{{ 'Organisation Attendance Today' if current_user.role_slug == 'hr_manager' else 'Direct Team Attendance Today' }}</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Employee</th><th>Department</th><th>Check In</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for tr in team_records %}
+        <tr>
+          <td class="small fw-semibold">{{ tr.employee.full_name }}</td>
+          <td class="small text-muted">{{ tr.employee.department.name }}</td>
+          <td class="small">{{ tr.check_in_time.strftime('%H:%M') if tr.check_in_time else '—' }}</td>
+          <td><span class="hc-badge {% if tr.status == 'Present' %}hc-badge-success{% elif tr.status == 'Late' %}hc-badge-warning{% else %}hc-badge-primary{% endif %}">{{ tr.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

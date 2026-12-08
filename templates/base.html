@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}HR Connect{% endblock %} · Integrated HRMS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/hr-connect.css') }}">
+  <script>
+    (function() {
+      var saved = localStorage.getItem('hrconnect-theme') || '{{ user_theme|default("light") }}';
+      var eff = saved === 'system'
+        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : (saved === 'dark' ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', eff);
+      document.documentElement.setAttribute('data-bs-theme', eff);
+    })();
+  </script>
+  {% block head_extra %}{% endblock %}
+</head>
+<body data-authenticated="{{ 'true' if current_user.is_authenticated else 'false' }}" data-user-theme="{{ user_theme|default('light') }}">
+
+{% if current_user.is_authenticated %}
+<div class="hc-sidebar-backdrop" id="hcSidebarBackdrop"></div>
+<div class="hc-shell">
+  <!-- Role-Adaptive Persistent Sidebar -->
+  <aside class="hc-sidebar" id="hcSidebar" aria-label="Main Navigation">
+    <div class="hc-brand justify-content-between">
+      <a href="{{ url_for('dashboard.index') }}" class="d-flex align-items-center gap-2 text-decoration-none">
+        <span class="hc-brand-mark">HC</span>
+        <div class="hc-brand-text">
+          <div class="fw-bold lh-sm" style="color:var(--hc-text); font-size:1rem;">HR Connect</div>
+          <div class="text-muted" style="font-size:0.68rem;">People · Process · Perf</div>
+        </div>
+      </a>
+      <button type="button" class="btn btn-sm btn-link text-muted d-none d-lg-inline-flex p-1" id="desktopCollapseToggle" aria-label="Collapse sidebar">
+        <i data-lucide="panel-left-close" style="width:17px;height:17px;"></i>
+      </button>
+    </div>
+
+    <nav class="hc-nav-scroll">
+      <div class="hc-nav-group-title">Workspace</div>
+      <a href="{{ url_for('dashboard.index') }}" class="hc-nav-link {% if request.blueprint == 'dashboard' %}active{% endif %}">
+        <i data-lucide="layout-dashboard"></i>
+        <span class="hc-nav-label">Dashboard</span>
+      </a>
+
+      <div class="hc-nav-group-title">People &amp; Talent</div>
+      <a href="{{ url_for('employees.directory') }}" class="hc-nav-link {% if request.blueprint == 'employees' %}active{% endif %}">
+        <i data-lucide="users"></i>
+        <span class="hc-nav-label">{{ 'My Team & Directory' if current_user.role_slug == 'line_manager' else 'Employee Directory' }}</span>
+      </a>
+
+      {% if current_user.role_slug in ('hr_manager', 'recruiter') %}
+      <a href="{{ url_for('recruitment.index') }}" class="hc-nav-link {% if request.blueprint == 'recruitment' and request.endpoint != 'recruitment.interviews' %}active{% endif %}">
+        <i data-lucide="briefcase"></i>
+        <span class="hc-nav-label">Recruitment</span>
+      </a>
+      <a href="{{ url_for('recruitment.interviews') }}" class="hc-nav-link {% if request.endpoint == 'recruitment.interviews' %}active{% endif %}">
+        <i data-lucide="calendar-clock"></i>
+        <span class="hc-nav-label">Interviews</span>
+      </a>
+      <a href="{{ url_for('onboarding.index') }}" class="hc-nav-link {% if request.blueprint == 'onboarding' %}active{% endif %}">
+        <i data-lucide="clipboard-check"></i>
+        <span class="hc-nav-label">Onboarding</span>
+      </a>
+      {% elif current_user.role_slug == 'line_manager' %}
+      <a href="{{ url_for('recruitment.interviews') }}" class="hc-nav-link {% if request.endpoint == 'recruitment.interviews' %}active{% endif %}">
+        <i data-lucide="calendar-clock"></i>
+        <span class="hc-nav-label">Interview Panel</span>
+      </a>
+      {% endif %}
+
+      <div class="hc-nav-group-title">Time &amp; Growth</div>
+      <a href="{{ url_for('attendance.index') }}" class="hc-nav-link {% if request.blueprint == 'attendance' %}active{% endif %}">
+        <i data-lucide="clock"></i>
+        <span class="hc-nav-label">Attendance</span>
+      </a>
+      <a href="{{ url_for('leave.index') }}" class="hc-nav-link {% if request.blueprint == 'leave' %}active{% endif %}">
+        <i data-lucide="calendar-off"></i>
+        <span class="hc-nav-label">{{ 'Leave & Approvals' if current_user.role_slug in ('hr_manager', 'line_manager') else 'Leave' }}</span>
+      </a>
+      <a href="{{ url_for('performance.index') }}" class="hc-nav-link {% if request.blueprint == 'performance' %}active{% endif %}">
+        <i data-lucide="target"></i>
+        <span class="hc-nav-label">Performance</span>
+      </a>
+
+      <div class="hc-nav-group-title">Communication &amp; Info</div>
+      <a href="{{ url_for('communication.index') }}" class="hc-nav-link {% if request.endpoint in ('communication.index', 'communication.detail') %}active{% endif %}">
+        <i data-lucide="megaphone"></i>
+        <span class="hc-nav-label">Communication</span>
+      </a>
+      <a href="{{ url_for('communication.benefits') }}" class="hc-nav-link {% if request.endpoint == 'communication.benefits' %}active{% endif %}">
+        <i data-lucide="heart-handshake"></i>
+        <span class="hc-nav-label">Benefits &amp; Policies</span>
+      </a>
+
+      <div class="hc-nav-group-title">Insights &amp; System</div>
+      {% if current_user.role_slug in ('hr_manager', 'recruiter', 'line_manager') %}
+      <a href="{{ url_for('reports.index') }}" class="hc-nav-link {% if request.blueprint == 'reports' %}active{% endif %}">
+        <i data-lucide="bar-chart-3"></i>
+        <span class="hc-nav-label">Reports &amp; Analytics</span>
+      </a>
+      {% endif %}
+      <a href="{{ url_for('notifications.index') }}" class="hc-nav-link {% if request.blueprint == 'notifications' %}active{% endif %}">
+        <i data-lucide="bell"></i>
+        <span class="hc-nav-label">Notifications</span>
+        <span id="sidebarUnreadBadge" class="badge rounded-pill bg-danger ms-auto hc-nav-label" style="display: {{ 'inline-block' if nav_unread_count else 'none' }};">{{ nav_unread_count }}</span>
+      </a>
+      <a href="{{ url_for('settings.index') }}" class="hc-nav-link {% if request.blueprint == 'settings' %}active{% endif %}">
+        <i data-lucide="settings"></i>
+        <span class="hc-nav-label">Settings</span>
+      </a>
+    </nav>
+
+    <div class="p-3 border-top" style="border-color:var(--hc-border) !important;">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <div class="hc-avatar" style="background:{{ current_user.employee.avatar_color if current_user.employee else '#4F46E5' }};">
+          {{ current_user.full_name[:2].upper() }}
+        </div>
+        <div class="hc-sidebar-footer-text overflow-hidden">
+          <div class="fw-semibold small text-truncate">{{ current_user.full_name }}</div>
+          <div class="text-muted text-truncate" style="font-size:0.72rem;">{{ current_user.role.name }}</div>
+        </div>
+      </div>
+      <div class="hc-sidebar-footer-text d-flex align-items-center gap-1 text-muted" style="font-size:0.7rem;">
+        <span id="liveSyncDot" class="rounded-circle bg-secondary d-inline-block" style="width:7px;height:7px;"></span>
+        <span>{{ 'Supabase Live DB' if is_postgres else 'Local SQLite · Live Sync' }}</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <div class="hc-main">
+    <header class="hc-topbar">
+      <div class="d-flex align-items-center gap-2 flex-grow-1">
+        <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" id="mobileMenuToggle" aria-label="Open navigation">
+          <i data-lucide="menu" style="width:18px;height:18px;"></i>
+        </button>
+
+        <div class="hc-search-wrap">
+          <i data-lucide="search" class="hc-search-icon"></i>
+          <input type="search" id="globalSearchInput" class="form-control form-control-sm hc-search-input" placeholder="Search employees, notices, vacancies..." aria-label="Global search">
+          <div id="globalSearchResults" class="hc-search-results"></div>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <!-- Theme Switcher -->
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" type="button" id="quickThemeToggle" title="Switch Light / Dark theme" aria-label="Toggle theme">
+            <i id="themeToggleIcon" data-lucide="moon" style="width:16px;height:16px;"></i>
+          </button>
+        </div>
+
+        <!-- Notification Dropdown -->
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-secondary position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+            <i data-lucide="bell" style="width:16px;height:16px;"></i>
+            <span id="topbarUnreadBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.65rem; display: {{ 'inline-block' if nav_unread_count else 'none' }};">{{ nav_unread_count }}</span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end p-0 shadow-lg" style="width:320px;">
+            <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+              <span class="fw-semibold small">Action Notifications</span>
+              <a href="{{ url_for('notifications.index') }}" class="small">View All</a>
+            </div>
+            {% if nav_unread_notifs %}
+              {% for n in nav_unread_notifs %}
+              <form method="post" action="{{ url_for('notifications.mark_read', notif_id=n.id) }}" class="border-bottom">
+                <input type="hidden" name="go_to" value="{{ n.action_url }}">
+                <button type="submit" class="dropdown-item py-2 text-wrap">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="hc-badge hc-badge-primary">{{ n.category }}</span>
+                    <small class="text-muted">{{ n.deadline_label }}</small>
+                  </div>
+                  <div class="fw-semibold small">{{ n.title }}</div>
+                  <div class="text-muted" style="font-size:0.75rem;">{{ n.required_action }}</div>
+                </button>
+              </form>
+              {% endfor %}
+            {% else %}
+              <div class="p-3 text-center text-muted small">All caught up — no unread notifications.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- User Menu -->
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-inline-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="d-none d-sm-inline fw-medium">{{ current_user.full_name }}</span>
+            <span class="hc-badge hc-badge-teal">{{ current_user.role.name }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow">
+            {% if current_user.employee %}
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('employees.profile', emp_id=current_user.employee.id) }}">
+                <i data-lucide="user" style="width:15px;height:15px;"></i> My Profile
+              </a>
+            </li>
+            {% endif %}
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('settings.index') }}">
+                <i data-lucide="settings" style="width:15px;height:15px;"></i> Theme &amp; Settings
+              </a>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <a class="dropdown-item text-danger d-flex align-items-center gap-2" href="{{ url_for('auth.logout') }}">
+                <i data-lucide="log-out" style="width:15px;height:15px;"></i> Sign Out
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main class="hc-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm mb-3" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<div id="hcLiveToastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index:1080;"></div>
+{% else %}
+  {% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/lucide.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hr-connect.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

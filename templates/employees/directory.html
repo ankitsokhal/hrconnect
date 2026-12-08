@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Employee Directory · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Employee Directory</h1>
+    <p class="text-muted small mb-0">Centralised workforce directory · {{ employees|length }} matching employee(s)</p>
+  </div>
+  {% if current_user.role_slug == 'hr_manager' %}
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#deptModal">
+      + Department / Role
+    </button>
+    <a href="{{ url_for('employees.create_employee') }}" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="user-plus" style="width:15px;height:15px;"></i> Add Employee
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Search & Filters -->
+<div class="hc-card p-3 mb-4">
+  <form method="get" action="{{ url_for('employees.directory') }}" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label for="dirQuery" class="form-label small fw-semibold mb-1">Search Name, ID or Email</label>
+      <input type="text" class="form-control form-control-sm" id="dirQuery" name="q" value="{{ q }}" placeholder="e.g. Marcus, EMP-1005, engineering...">
+    </div>
+    <div class="col-md-3">
+      <label for="dirDept" class="form-label small fw-semibold mb-1">Department</label>
+      <select class="form-select form-select-sm" id="dirDept" name="department_id">
+        <option value="">All Departments</option>
+        {% for d in departments %}
+        <option value="{{ d.id }}" {% if dept_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label for="dirStatus" class="form-label small fw-semibold mb-1">Status</label>
+      <select class="form-select form-select-sm" id="dirStatus" name="status">
+        <option value="">All Statuses</option>
+        {% for st in ['Active', 'Onboarding', 'On Leave', 'Inactive'] %}
+        <option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+      <a href="{{ url_for('employees.directory') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Directory Table -->
+<div class="hc-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Department</th>
+          <th>Designation</th>
+          <th class="d-none d-md-table-cell">Manager</th>
+          <th class="d-none d-lg-table-cell">Location</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for emp in employees %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <div class="hc-avatar" style="background:{{ emp.avatar_color }};">{{ emp.initials }}</div>
+              <div>
+                <div class="fw-semibold small">{{ emp.full_name }}</div>
+                <div class="text-muted" style="font-size:0.75rem;">{{ emp.employee_code }} · {{ emp.work_email }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="small">{{ emp.department.name }}</td>
+          <td class="small">{{ emp.designation.title }}</td>
+          <td class="small text-muted d-none d-md-table-cell">{{ emp.manager.full_name if emp.manager else 'Executive Board' }}</td>
+          <td class="small text-muted d-none d-lg-table-cell">{{ emp.work_location }}</td>
+          <td>
+            <span class="hc-badge {% if emp.status == 'Active' %}hc-badge-success{% elif emp.status == 'Onboarding' %}hc-badge-teal{% elif emp.status == 'On Leave' %}hc-badge-warning{% else %}hc-badge-muted{% endif %}">
+              {{ emp.status }}
+            </span>
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('employees.profile', emp_id=emp.id) }}" class="btn btn-sm btn-outline-primary">Profile</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center py-4 text-muted small">No employees match your current filters.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if current_user.role_slug == 'hr_manager' %}
+<!-- Department & Designation Management Modal -->
+<div class="modal fade" id="deptModal" tabindex="-1" aria-labelledby="deptModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-bold" id="deptModalLabel">Manage Departments &amp; Designations</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-4">
+          <div class="col-md-6">
+            <h3 class="h6 fw-semibold mb-2">Add Department</h3>
+            <form method="post" action="{{ url_for('employees.create_department') }}" class="d-grid gap-2">
+              <input type="text" name="name" class="form-control form-control-sm" placeholder="Department Name" required>
+              <input type="text" name="code" class="form-control form-control-sm" placeholder="Code (e.g. DATA)" required>
+              <input type="text" name="head_name" class="form-control form-control-sm" placeholder="Department Head">
+              <input type="text" name="description" class="form-control form-control-sm" placeholder="Short description">
+              <button type="submit" class="btn btn-primary btn-sm">Add Department</button>
+            </form>
+          </div>
+          <div class="col-md-6">
+            <h3 class="h6 fw-semibold mb-2">Add Designation</h3>
+            <form method="post" action="{{ url_for('employees.create_designation') }}" class="d-grid gap-2">
+              <input type="text" name="title" class="form-control form-control-sm" placeholder="Designation Title" required>
+              <select name="level" class="form-select form-select-sm">
+                <option value="Junior">Junior</option>
+                <option value="Mid" selected>Mid</option>
+                <option value="Senior">Senior</option>
+                <option value="Manager">Manager</option>
+                <option value="Director">Director</option>
+              </select>
+              <button type="submit" class="btn btn-teal btn-sm">Add Designation</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

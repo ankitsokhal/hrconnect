@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Performance Review · {{ review.employee.full_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('performance.index') }}" class="small text-muted">&larr; Back to Performance Management</a>
+</div>
+
+<!-- Review Header -->
+<div class="hc-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <h1 class="h4 fw-bold mb-0">{{ review.cycle.name }}</h1>
+        <span class="hc-badge {% if review.status == 'Completed' %}hc-badge-success{% elif review.status == 'Self-Submitted' %}hc-badge-primary{% elif review.status == 'In Progress' %}hc-badge-warning{% else %}hc-badge-muted{% endif %}">
+          {{ review.status }}
+        </span>
+      </div>
+      <div class="text-muted small">
+        Employee: <strong>{{ review.employee.full_name }}</strong> ({{ review.employee.designation.title }}) · Reviewer: <strong>{{ review.reviewer_name }}</strong> · Deadline: {{ review.cycle.deadline_date.strftime('%d %b %Y') }}
+      </div>
+    </div>
+    <div class="text-end">
+      <div class="small text-muted">Goal Completion</div>
+      <div class="h4 fw-bold text-primary mb-0">{{ review.average_progress }}%</div>
+    </div>
+  </div>
+</div>
+
+<!-- Objectives & KPIs -->
+<div class="hc-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0">Performance Objectives &amp; KPIs</h2>
+    <span class="small text-muted">Human context &amp; qualitative evaluation remain central alongside KPIs</span>
+  </div>
+
+  {% for goal in review.goals %}
+  <div class="p-3 rounded border mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+      <div>
+        <div class="fw-semibold">{{ goal.title }}</div>
+        <div class="text-muted small">KPI: {{ goal.kpi_metric }}</div>
+      </div>
+      <span class="hc-badge {% if goal.status == 'Completed' %}hc-badge-success{% else %}hc-badge-primary{% endif %}">{{ goal.progress_percent }}% · {{ goal.status }}</span>
+    </div>
+    <div class="progress mb-2" style="height:8px;">
+      <div class="progress-bar bg-primary" style="width:{{ goal.progress_percent }}%;"></div>
+    </div>
+    {% if is_owner or is_reviewer %}
+    <form method="post" action="{{ url_for('performance.manage_goal', review_id=review.id) }}" class="d-flex align-items-center gap-2">
+      <input type="hidden" name="goal_id" value="{{ goal.id }}">
+      <input type="range" name="progress_percent" class="form-range" min="0" max="100" step="5" value="{{ goal.progress_percent }}" style="max-width:240px;" oninput="this.nextElementSibling.innerText = this.value + '%'">
+      <span class="small fw-semibold" style="width:42px;">{{ goal.progress_percent }}%</span>
+      <button type="submit" class="btn btn-sm btn-outline-primary">Update Progress</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if is_owner or is_reviewer %}
+  <form method="post" action="{{ url_for('performance.manage_goal', review_id=review.id) }}" class="row g-2 border-top pt-3">
+    <div class="col-md-5"><input type="text" name="title" class="form-control form-control-sm" placeholder="New Objective Title..." required></div>
+    <div class="col-md-5"><input type="text" name="kpi_metric" class="form-control form-control-sm" placeholder="Measurable KPI Target..." required></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-sm btn-teal w-100">+ Add Objective</button></div>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <!-- Employee Self-Assessment -->
+  <div class="col-lg-6">
+    <div class="hc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-2">Employee Self-Assessment</h2>
+      <p class="text-muted small mb-3">Reflect on key contributions, collaboration, challenges overcome, and support needed.</p>
+      {% if is_owner %}
+      <form method="post" action="{{ url_for('performance.submit_self_assessment', review_id=review.id) }}" class="d-grid gap-3">
+        <textarea name="self_assessment" class="form-control" rows="6" placeholder="Describe your impact and achievements this cycle..." required>{{ review.self_assessment }}</textarea>
+        <div class="d-flex gap-2">
+          <button type="submit" name="submit_mode" value="draft" class="btn btn-outline-secondary btn-sm">Save Draft</button>
+          <button type="submit" name="submit_mode" value="submit" class="btn btn-primary btn-sm fw-semibold">Submit Self-Assessment</button>
+        </div>
+      </form>
+      {% else %}
+      <div class="p-3 rounded border small" style="min-height:140px;">
+        {{ review.self_assessment or 'Employee has not submitted a self-assessment yet.' }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Manager Contextual Feedback & Development Plan -->
+  <div class="col-lg-6">
+    <div class="hc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-2">Manager Contextual Feedback &amp; Development Plan</h2>
+      <p class="text-muted small mb-3">Evaluates qualitative impact, growth strengths, and next-quarter development areas.</p>
+      {% if is_reviewer and (not is_owner or current_user.role_slug == 'hr_manager') %}
+      <form method="post" action="{{ url_for('performance.manager_evaluate', review_id=review.id) }}" class="d-grid gap-3">
+        <div>
+          <label class="form-label small fw-semibold">Qualitative Appraisal Summary</label>
+          <select name="overall_summary" class="form-select form-select-sm">
+            {% for opt in ['Role Model', 'Exceeding Expectations', 'Meeting Expectations', 'Developing'] %}
+            <option value="{{ opt }}" {% if review.overall_summary == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">Manager Contextual Feedback</label>
+          <textarea name="manager_feedback" class="form-control form-control-sm" rows="4" placeholder="Provide specific behavioural and outcome feedback..." required>{{ review.manager_feedback }}</textarea>
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">Development Areas &amp; Growth Plan</label>
+          <textarea name="development_areas" class="form-control form-control-sm" rows="2" placeholder="Recommended training, stretch goals, or mentoring...">{{ review.development_areas }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-teal fw-semibold">Submit Completed Evaluation</button>
+      </form>
+      {% else %}
+      <div class="mb-2"><span class="hc-badge hc-badge-teal">{{ review.overall_summary }}</span></div>
+      <div class="p-3 rounded border small mb-2">
+        <strong>Feedback:</strong><br>{{ review.manager_feedback or 'Manager evaluation pending.' }}
+      </div>
+      <div class="p-3 rounded border small">
+        <strong>Development Plan:</strong><br>{{ review.development_areas or 'To be agreed during review discussion.' }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

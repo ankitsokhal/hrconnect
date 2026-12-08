@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{{ application.candidate.full_name }} · Candidate Profile{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('recruitment.index') }}" class="small text-muted">&larr; Back to Recruitment Pipeline</a>
+</div>
+
+<!-- Candidate Header -->
+<div class="hc-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <h1 class="h4 fw-bold mb-0">{{ application.candidate.full_name }}</h1>
+        <span class="hc-badge {% if application.stage == 'Hired' %}hc-badge-success{% elif application.stage == 'Rejected' %}hc-badge-danger{% else %}hc-badge-primary{% endif %}">
+          {{ application.stage }}
+        </span>
+      </div>
+      <div class="text-muted small">
+        Applying for <strong>{{ application.vacancy.title }}</strong> ({{ application.vacancy.code }}) · {{ application.vacancy.department.name }}
+      </div>
+      <div class="text-muted small">
+        {{ application.candidate.email }} · {{ application.candidate.phone }} · {{ application.candidate.location }} · {{ application.candidate.experience_years }} yrs exp
+      </div>
+    </div>
+
+    {% if application.stage == 'Hired' %}
+      {% if not application.handed_over_to_onboarding %}
+      <form method="post" action="{{ url_for('recruitment.handover_to_onboarding', app_id=application.id) }}">
+        <button type="submit" class="btn btn-teal fw-semibold">
+          Handover to Onboarding &rarr;
+        </button>
+      </form>
+      {% else %}
+      <a href="{{ url_for('onboarding.index') }}" class="btn btn-outline-success btn-sm">View in Onboarding</a>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Left: Resume, Stage & Offer -->
+  <div class="col-lg-6">
+    <div class="hc-card p-4 mb-3">
+      <h2 class="h6 fw-bold mb-2">Resume &amp; Skills</h2>
+      <p class="small text-muted mb-2">{{ application.candidate.resume_summary }}</p>
+      <div class="small mb-2"><strong>Skills:</strong> {{ application.candidate.skills }}</div>
+      <div class="small text-muted">Attachment: <code>{{ application.candidate.resume_filename }}</code> · Source: {{ application.candidate.source }}</div>
+    </div>
+
+    <div class="hc-card p-4 mb-3">
+      <h2 class="h6 fw-bold mb-3">Update Recruitment Stage (Human Recruiter Decision)</h2>
+      <form method="post" action="{{ url_for('recruitment.update_stage', app_id=application.id) }}" class="d-grid gap-2">
+        <select name="stage" class="form-select form-select-sm">
+          {% for st in stages %}
+          <option value="{{ st }}" {% if st == application.stage %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+        <textarea name="recruiter_notes" class="form-control form-control-sm" rows="3" placeholder="Recruiter screening notes...">{{ application.recruiter_notes }}</textarea>
+        <button type="submit" class="btn btn-primary btn-sm">Update Stage &amp; Notes</button>
+      </form>
+    </div>
+
+    <div class="hc-card p-4">
+      <h2 class="h6 fw-bold mb-3">Offer Management</h2>
+      <form method="post" action="{{ url_for('recruitment.manage_offer', app_id=application.id) }}" class="d-grid gap-2">
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Offered Salary</label>
+            <input type="text" name="offered_salary" class="form-control form-control-sm" value="{{ application.offer.offered_salary if application.offer else application.vacancy.salary_range }}" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Proposed Start Date</label>
+            <input type="date" name="proposed_start_date" class="form-control form-control-sm" value="{{ application.offer.proposed_start_date.isoformat() if application.offer else '' }}" required>
+          </div>
+        </div>
+        <label class="form-label small fw-semibold">Offer Status</label>
+        <select name="status" class="form-select form-select-sm">
+          {% for ost in ['Draft', 'Sent', 'Accepted', 'Declined'] %}
+          <option value="{{ ost }}" {% if application.offer and application.offer.status == ost %}selected{% endif %}>{{ ost }}</option>
+          {% endfor %}
+        </select>
+        <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Compensation & terms notes...">{{ application.offer.notes if application.offer else '' }}</textarea>
+        <button type="submit" class="btn btn-teal btn-sm">Save Offer Details</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right: Interviews & Feedback -->
+  <div class="col-lg-6">
+    <div class="hc-card p-4 mb-3">
+      <h2 class="h6 fw-bold mb-3">Schedule New Interview</h2>
+      <form method="post" action="{{ url_for('recruitment.schedule_interview', app_id=application.id) }}" class="d-grid gap-2">
+        <input type="text" name="round_name" class="form-control form-control-sm" placeholder="Round Name (e.g. Technical Panel)" required>
+        <div class="row g-2">
+          <div class="col-6">
+            <input type="datetime-local" name="scheduled_for" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-6">
+            <select name="mode" class="form-select form-select-sm">
+              <option value="Video Call">Video Call</option>
+              <option value="Onsite">Onsite</option>
+              <option value="Phone">Phone</option>
+            </select>
+          </div>
+        </div>
+        <input type="text" name="interviewer_name" class="form-control form-control-sm" value="{{ application.vacancy.hiring_manager }}" placeholder="Interviewer Name" required>
+        <button type="submit" class="btn btn-primary btn-sm">Schedule Interview</button>
+      </form>
+    </div>
+
+    <div class="hc-card p-4">
+      <h2 class="h6 fw-bold mb-3">Interview History &amp; Human Feedback</h2>
+      {% for intr in application.interviews %}
+      <div class="p-3 rounded border mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong class="small">{{ intr.round_name }}</strong>
+          <span class="hc-badge {% if intr.status == 'Completed' %}hc-badge-success{% else %}hc-badge-warning{% endif %}">{{ intr.status }}</span>
+        </div>
+        <div class="text-muted small mb-2">
+          {{ intr.scheduled_for.strftime('%d %b %Y %H:%M') }} · {{ intr.mode }} · Interviewer: {{ intr.interviewer_name }}
+        </div>
+        <form method="post" action="{{ url_for('recruitment.submit_interview_feedback', interview_id=intr.id) }}" class="d-grid gap-2">
+          <input type="hidden" name="next" value="{{ url_for('recruitment.candidate_detail', app_id=application.id) }}">
+          <select name="recommendation" class="form-select form-select-sm">
+            {% for rec in ['Pending', 'Strong Yes', 'Yes', 'Hold', 'No'] %}
+            <option value="{{ rec }}" {% if intr.recommendation == rec %}selected{% endif %}>Recommendation: {{ rec }}</option>
+            {% endfor %}
+          </select>
+          <textarea name="feedback" class="form-control form-control-sm" rows="2" placeholder="Qualitative panel feedback...">{{ intr.feedback }}</textarea>
+          <button type="submit" class="btn btn-sm btn-outline-primary">Save Feedback</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="text-muted small">No interviews scheduled yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

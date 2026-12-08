@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Benefits &amp; HR Policies · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Employee Benefits &amp; HR Policy Hub</h1>
+    <p class="text-muted small mb-0">Eligibility criteria, policy references, and People Operations contacts.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-1">
+    <a href="{{ url_for('communication.benefits') }}" class="btn btn-sm {% if not selected_cat %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+    {% for cat in ['Health & Wellbeing', 'Financial', 'Learning', 'Policy'] %}
+    <a href="{{ url_for('communication.benefits', category=cat) }}" class="btn btn-sm {% if selected_cat == cat %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ cat }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for b in benefits %}
+  <div class="col-md-6">
+    <div class="hc-card p-4 h-100 d-flex flex-column justify-content-between">
+      <div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="hc-badge hc-badge-teal">{{ b.category }}</span>
+          <code class="small">{{ b.policy_reference }}</code>
+        </div>
+        <h2 class="h6 fw-bold mb-2">{{ b.title }}</h2>
+        <p class="small text-muted mb-3">{{ b.summary }}</p>
+      </div>
+      <div class="border-top pt-3 small">
+        <div class="mb-1"><strong>Eligibility:</strong> {{ b.eligibility }}</div>
+        <div><strong>HR Contact:</strong> <a href="mailto:{{ b.contact_email }}">{{ b.contact_email }}</a></div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

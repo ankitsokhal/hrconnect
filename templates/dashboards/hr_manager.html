@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block title %}HR Manager Dashboard · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Welcome back, {{ current_user.full_name }}</h1>
+    <p class="text-muted small mb-0">HR Operations Command Centre · {{ today.strftime('%A, %d %B %Y') }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('employees.create_employee') }}" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="user-plus" style="width:15px;height:15px;"></i> Add Employee
+    </a>
+    <a href="{{ url_for('communication.index') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="megaphone" style="width:15px;height:15px;"></i> Publish Notice
+    </a>
+    <a href="{{ url_for('reports.index') }}" class="btn btn-teal btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="bar-chart-3" style="width:15px;height:15px;"></i> Workforce Reports
+    </a>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Total Employees</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-primary-soft); color:var(--hc-primary);">
+          <i data-lucide="users" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ total_employees }}</div>
+      <div class="small text-muted mt-1">Across 5 departments</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Active Staff</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-success-soft); color:var(--hc-success);">
+          <i data-lucide="user-check" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ active_employees }}</div>
+      <div class="small text-muted mt-1">{{ present_today }} checked in today</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">New Joiners (30d)</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-teal-soft); color:var(--hc-teal);">
+          <i data-lucide="sparkles" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ new_joiners }}</div>
+      <div class="small text-muted mt-1">{{ pending_onboarding }} onboarding tasks</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Pending Approvals</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-warning-soft); color:var(--hc-warning);">
+          <i data-lucide="clock-alert" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ pending_leave }}</div>
+      <div class="small text-muted mt-1">Leave requests awaiting action</div>
+    </div>
+  </div>
+  <div class="col-12 col-xl">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Open Vacancies</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-primary-soft); color:var(--hc-primary);">
+          <i data-lucide="briefcase" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ open_vacancies }}</div>
+      <div class="small text-muted mt-1">Active recruitment requisitions</div>
+    </div>
+  </div>
+</div>
+
+<!-- Analytics Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Workforce Distribution by Department</h2>
+        <span class="hc-badge hc-badge-muted">Live SQLite Data</span>
+      </div>
+      <div class="p-3">
+        <canvas id="hrDeptChart" height="190"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Recruitment Pipeline Overview</h2>
+        <a href="{{ url_for('recruitment.index') }}" class="small">Open Pipeline</a>
+      </div>
+      <div class="p-3">
+        <canvas id="hrRecruitChart" height="190"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Operational Queues Row -->
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Pending Leave Approvals</h2>
+        <a href="{{ url_for('leave.index') }}" class="small">Approval Centre</a>
+      </div>
+      <div class="p-3">
+        {% if pending_requests %}
+          <div class="list-group list-group-flush">
+            {% for req in pending_requests %}
+            <div class="list-group-item bg-transparent px-0 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div>
+                <div class="fw-semibold small">{{ req.employee.full_name }} · {{ req.leave_type }} ({{ req.days_requested|int }}d)</div>
+                <div class="text-muted" style="font-size:0.75rem;">{{ req.start_date.strftime('%d %b') }} – {{ req.end_date.strftime('%d %b %Y') }} · {{ req.reason[:55] }}</div>
+              </div>
+              <div class="d-flex gap-1">
+                <form method="post" action="{{ url_for('leave.decision', req_id=req.id) }}">
+                  <input type="hidden" name="decision" value="approve">
+                  <input type="hidden" name="next" value="{{ url_for('dashboard.index') }}">
+                  <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                </form>
+                <form method="post" action="{{ url_for('leave.decision', req_id=req.id) }}">
+                  <input type="hidden" name="decision" value="reject">
+                  <input type="hidden" name="next" value="{{ url_for('dashboard.index') }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                </form>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-muted small py-3 text-center">No pending leave approvals.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Attendance &amp; Performance Progress</h2>
+        <a href="{{ url_for('performance.index') }}" class="small">View Cycles</a>
+      </div>
+      <div class="p-3">
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <div class="p-2 rounded border text-center">
+              <div class="fw-bold fs-5 text-success">{{ present_today }}</div>
+              <div class="text-muted" style="font-size:0.72rem;">Present Today</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 rounded border text-center">
+              <div class="fw-bold fs-5 text-warning">{{ late_today }}</div>
+              <div class="text-muted" style="font-size:0.72rem;">Late Today</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 rounded border text-center">
+              <div class="fw-bold fs-5 text-primary">{{ on_leave_today }}</div>
+              <div class="text-muted" style="font-size:0.72rem;">On Leave</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-semibold">Q4 Appraisal Completion</span>
+            <span>{{ completed_reviews }} / {{ total_reviews }} ({{ review_pct }}%)</span>
+          </div>
+          <div class="progress" style="height:10px;">
+            <div class="progress-bar bg-primary" role="progressbar" style="width: {{ review_pct }}%;"></div>
+          </div>
+          <div class="text-muted mt-1" style="font-size:0.75rem;">{{ self_submitted_reviews }} self-assessment(s) awaiting manager feedback.</div>
+        </div>
+
+        <div class="border-top pt-2">
+          <div class="small fw-semibold mb-1">Active Onboarding Cohort ({{ onboarding_queue|length }})</div>
+          {% for ob in onboarding_queue %}
+            <a href="{{ url_for('onboarding.index') }}" class="d-flex justify-content-between align-items-center py-1 small text-decoration-none">
+              <span>{{ ob.full_name }} · {{ ob.department.name }}</span>
+              <span class="hc-badge hc-badge-teal">Onboarding</span>
+            </a>
+          {% else %}
+            <div class="text-muted small">All joiners onboarded.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const c = window.HRConnectTheme.getColors();
+  new Chart(document.getElementById('hrDeptChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ dept_labels|tojson }},
+      datasets: [{
+        label: 'Employees',
+        data: {{ dept_counts|tojson }},
+        backgroundColor: c.primary,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: c.muted } },
+        y: { beginAtZero: true, ticks: { stepSize: 2, color: c.muted }, grid: { color: c.grid } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('hrRecruitChart'), {
+    type: 'doughnut',
+    data: {
+      labels: {{ stages|tojson }},
+      datasets: [{
+        data: {{ stage_counts|tojson }},
+        backgroundColor: ['#6366F1', '#0D9488', '#3B82F6', '#F59E0B', '#8B5CF6', '#10B981', '#16A34A']
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom', labels: { color: c.muted, boxWidth: 12 } } }
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Interview Schedule · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Interview Calendar &amp; Feedback</h1>
+    <p class="text-muted small mb-0">Chronological interview schedule and interviewer evaluations.</p>
+  </div>
+  {% if current_user.role_slug in ('hr_manager', 'recruiter') %}
+  <a href="{{ url_for('recruitment.index') }}" class="btn btn-outline-primary btn-sm">Open Pipeline</a>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  {% for intr in interviews %}
+  <div class="col-md-6">
+    <div class="hc-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <div class="fw-bold">{{ intr.application.candidate.full_name }}</div>
+          <div class="text-muted small">{{ intr.application.vacancy.title }} · {{ intr.round_name }}</div>
+        </div>
+        <span class="hc-badge {% if intr.status == 'Completed' %}hc-badge-success{% else %}hc-badge-primary{% endif %}">{{ intr.status }}</span>
+      </div>
+      <div class="small mb-3">
+        <div><i data-lucide="calendar" style="width:14px;height:14px;"></i> {{ intr.scheduled_for.strftime('%a, %d %b %Y at %H:%M') }} ({{ intr.mode }})</div>
+        <div><i data-lucide="user-check" style="width:14px;height:14px;"></i> Interviewer: <strong>{{ intr.interviewer_name }}</strong></div>
+      </div>
+
+      <form method="post" action="{{ url_for('recruitment.submit_interview_feedback', interview_id=intr.id) }}" class="d-grid gap-2 border-top pt-2">
+        <input type="hidden" name="next" value="{{ url_for('recruitment.interviews') }}">
+        <select name="recommendation" class="form-select form-select-sm">
+          {% for rec in ['Pending', 'Strong Yes', 'Yes', 'Hold', 'No'] %}
+          <option value="{{ rec }}" {% if intr.recommendation == rec %}selected{% endif %}>{{ rec }}</option>
+          {% endfor %}
+        </select>
+        <textarea name="feedback" class="form-control form-control-sm" rows="2" placeholder="Capture structured interview notes...">{{ intr.feedback }}</textarea>
+        <button type="submit" class="btn btn-sm btn-outline-primary">Save Feedback</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="hc-card p-5 text-center text-muted small">No interviews scheduled yet.</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

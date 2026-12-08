@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Notification Centre · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Action-Oriented Notification Centre</h1>
+    <p class="text-muted small mb-0">{{ unread_count }} unread notification(s) · Every alert specifies event, action, owner, and deadline.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('notifications.index', filter='all') }}" class="btn btn-sm {% if filter_mode == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+    <a href="{{ url_for('notifications.index', filter='unread') }}" class="btn btn-sm {% if filter_mode == 'unread' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Unread ({{ unread_count }})</a>
+    <form method="post" action="{{ url_for('notifications.mark_all_read') }}">
+      <button type="submit" class="btn btn-sm btn-outline-teal btn-outline-secondary">Mark All Read</button>
+    </form>
+  </div>
+</div>
+
+<div class="d-grid gap-3">
+  {% for n in notifications %}
+  <div class="hc-card p-3 {% if not n.is_read %}border-primary{% endif %}">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+      <div class="d-flex align-items-center gap-2">
+        {% if not n.is_read %}<span class="badge bg-primary">Unread</span>{% endif %}
+        <span class="hc-badge hc-badge-teal">{{ n.category }}</span>
+        <strong class="small">{{ n.title }}</strong>
+      </div>
+      <span class="hc-badge hc-badge-warning">Deadline: {{ n.deadline_label }}</span>
+    </div>
+    <div class="row g-2 small text-muted mb-2">
+      <div class="col-md-5"><strong>Event:</strong> {{ n.event_description }}</div>
+      <div class="col-md-4"><strong>Required Action:</strong> {{ n.required_action }}</div>
+      <div class="col-md-3"><strong>Owner:</strong> {{ n.responsible_user }}</div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center border-top pt-2">
+      <small class="text-muted">{{ n.created_at.strftime('%d %b %Y %H:%M') }}</small>
+      <form method="post" action="{{ url_for('notifications.mark_read', notif_id=n.id) }}">
+        <input type="hidden" name="go_to" value="{{ n.action_url }}">
+        <button type="submit" class="btn btn-sm btn-primary">Open &amp; Mark Read &rarr;</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="hc-card p-5 text-center text-muted small">No notifications in this view.</div>
+  {% endfor %}
+</div>
+{% endblock %}

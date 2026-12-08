@@ -1,0 +1,357 @@
+{% extends "base.html" %}
+{% block title %}{{ employee.full_name }} · Employee Profile{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('employees.directory') }}" class="small text-muted d-inline-flex align-items-center gap-1">
+    <i data-lucide="arrow-left" style="width:14px;height:14px;"></i> Back to Employee Directory
+  </a>
+</div>
+
+{% if issued_credentials %}
+<div class="alert alert-success border-success shadow-sm mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div>
+      <div class="fw-bold mb-1">Issued Employee Login Credentials (Share Securely with {{ issued_credentials.full_name }})</div>
+      <div id="issuedCredentialsText" class="small font-monospace p-2 rounded border bg-white text-dark">
+        Email: {{ issued_credentials.email }} | Temporary Password: {{ issued_credentials.password }} | Role: {{ issued_credentials.role_name }}
+      </div>
+    </div>
+    <button type="button" id="copyCredsBtn" onclick="window.copyIssuedCredentials()" class="btn btn-sm btn-success">Copy Credentials</button>
+  </div>
+</div>
+{% endif %}
+
+<!-- Profile Header -->
+<div class="hc-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="hc-avatar hc-avatar-lg" style="background:{{ employee.avatar_color }};">{{ employee.initials }}</div>
+      <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+          <h1 class="h4 fw-bold mb-0">{{ employee.full_name }}</h1>
+          <span class="hc-badge {% if employee.status == 'Active' %}hc-badge-success{% elif employee.status == 'Onboarding' %}hc-badge-teal{% elif employee.status == 'On Leave' %}hc-badge-warning{% else %}hc-badge-muted{% endif %}">
+            {{ employee.status }}
+          </span>
+        </div>
+        <div class="text-muted small">
+          <strong>{{ employee.employee_code }}</strong> · {{ employee.designation.title }} · {{ employee.department.name }}
+        </div>
+        <div class="text-muted small">
+          Reporting Manager: <strong>{{ employee.manager.full_name if employee.manager else 'Executive Board' }}</strong> · Location: {{ employee.work_location }}
+        </div>
+      </div>
+    </div>
+
+    {% if editable %}
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('employees.edit_employee', emp_id=employee.id) }}" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+        <i data-lucide="pencil" style="width:14px;height:14px;"></i>
+        {{ 'Edit Record (HR)' if current_user.role_slug == 'hr_manager' else 'Edit Contact Details' }}
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- 8 Profile Navigation Tabs -->
+<ul class="nav nav-pills gap-1 mb-4 flex-nowrap overflow-auto pb-1">
+  {% set tabs = [
+    ('overview', 'Overview', True),
+    ('personal', 'Personal Information', full_access),
+    ('employment', 'Employment Details', True),
+    ('documents', 'Documents', full_access),
+    ('attendance', 'Attendance', full_access),
+    ('leave', 'Leave History', full_access),
+    ('performance', 'Performance', full_access),
+    ('activity', 'Activity History', full_access)
+  ] %}
+  {% for slug, label, allowed in tabs %}
+    {% if allowed %}
+    <li class="nav-item flex-shrink-0">
+      <a class="nav-link btn-sm {% if active_tab == slug %}active bg-primary text-white{% else %}border{% endif %}"
+         href="{{ url_for('employees.profile', emp_id=employee.id, tab=slug) }}">
+        {{ label }}
+      </a>
+    </li>
+    {% endif %}
+  {% endfor %}
+</ul>
+
+{% if not full_access %}
+<div class="alert alert-secondary small mb-3">
+  <strong>Role-Based Privacy Active:</strong> Sensitive personal details, confidential documents, attendance logs, and appraisals are restricted to the employee, their line manager, and HR Operations.
+</div>
+{% endif %}
+
+<!-- Tab Panels -->
+{% if active_tab == 'overview' %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="hc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Employee Overview</h2>
+      <dl class="row small mb-0">
+        <dt class="col-sm-4 text-muted">Full Name</dt><dd class="col-sm-8">{{ employee.full_name }}</dd>
+        <dt class="col-sm-4 text-muted">Employee ID</dt><dd class="col-sm-8">{{ employee.employee_code }}</dd>
+        <dt class="col-sm-4 text-muted">Joining Date</dt><dd class="col-sm-8">{{ employee.joining_date.strftime('%d %B %Y') }}</dd>
+        <dt class="col-sm-4 text-muted">Work Email</dt><dd class="col-sm-8">{{ employee.work_email }}</dd>
+        <dt class="col-sm-4 text-muted">Phone</dt><dd class="col-sm-8">{{ employee.phone if full_access else 'Restricted' }}</dd>
+        <dt class="col-sm-4 text-muted">Department</dt><dd class="col-sm-8">{{ employee.department.name }} ({{ employee.department.code }})</dd>
+        <dt class="col-sm-4 text-muted">Employment Type</dt><dd class="col-sm-8">{{ employee.employment_type }}</dd>
+      </dl>
+
+      {% if current_user.role_slug == 'hr_manager' %}
+      <div class="border-top mt-4 pt-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 fw-bold mb-0">HR Access &amp; Credentials Control</h3>
+          {% if employee.user %}
+          <span class="hc-badge {% if employee.user.is_active_account %}hc-badge-success{% else %}hc-badge-danger{% endif %}">
+            {{ 'Login Active' if employee.user.is_active_account else 'Login Deactivated' }}
+          </span>
+          {% else %}
+          <span class="hc-badge hc-badge-warning">No Login Provisioned</span>
+          {% endif %}
+        </div>
+
+        {% if employee.user %}
+        <div class="row g-2 mb-2">
+          <div class="col-md-7">
+            <form method="post" action="{{ url_for('employees.manage_access', emp_id=employee.id) }}" class="d-flex gap-1">
+              <input type="hidden" name="action" value="update_role">
+              <select name="role_slug" class="form-select form-select-sm">
+                {% for r in all_roles %}
+                <option value="{{ r.slug }}" {% if employee.user.role_id == r.id %}selected{% endif %}>{{ r.name }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-outline-primary flex-shrink-0">Set Role</button>
+            </form>
+          </div>
+          <div class="col-md-5">
+            <form method="post" action="{{ url_for('employees.manage_access', emp_id=employee.id) }}">
+              <input type="hidden" name="action" value="toggle_active">
+              <button type="submit" class="btn btn-sm w-100 {% if employee.user.is_active_account %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                {{ 'Disable Login' if employee.user.is_active_account else 'Enable Login' }}
+              </button>
+            </form>
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('employees.manage_access', emp_id=employee.id) }}" class="d-flex gap-1">
+          <input type="hidden" name="action" value="reset_password">
+          <input type="text" name="new_password" class="form-control form-control-sm" placeholder="New temp password (or blank to auto-generate)">
+          <button type="submit" class="btn btn-sm btn-teal flex-shrink-0">Reset Password</button>
+        </form>
+        {% else %}
+        <form method="post" action="{{ url_for('employees.manage_access', emp_id=employee.id) }}" class="d-flex gap-1">
+          <select name="role_slug" class="form-select form-select-sm">
+            {% for r in all_roles %}<option value="{{ r.slug }}">{{ r.name }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm btn-primary flex-shrink-0">Provision Login</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    {% if full_access %}
+    <div class="hc-card p-4 mb-3">
+      <h2 class="h6 fw-bold mb-3">Recent Attendance Summary</h2>
+      <div class="row g-2 text-center">
+        <div class="col-4"><div class="p-2 rounded border"><div class="fw-bold fs-5 text-success">{{ month_present }}</div><div class="text-muted" style="font-size:0.75rem;">Present</div></div></div>
+        <div class="col-4"><div class="p-2 rounded border"><div class="fw-bold fs-5 text-warning">{{ month_late }}</div><div class="text-muted" style="font-size:0.75rem;">Late</div></div></div>
+        <div class="col-4"><div class="p-2 rounded border"><div class="fw-bold fs-5 text-primary">{{ month_hours }}h</div><div class="text-muted" style="font-size:0.75rem;">Logged Hours</div></div></div>
+      </div>
+    </div>
+    <div class="hc-card p-4">
+      <h2 class="h6 fw-bold mb-3">Recent Profile &amp; Workflow Activity</h2>
+      {% for log in activity_logs[:4] %}
+      <div class="small border-bottom py-2">
+        <div class="fw-semibold">{{ log.action }}</div>
+        <div class="text-muted" style="font-size:0.75rem;">{{ log.details }} · {{ log.created_at.strftime('%d %b %Y %H:%M') }}</div>
+      </div>
+      {% else %}
+      <div class="text-muted small">No recent activity logged.</div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="hc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Department &amp; Reporting Structure</h2>
+      <p class="small text-muted mb-2">{{ employee.department.description }}</p>
+      <div class="small">Department Head: <strong>{{ employee.department.head_name }}</strong></div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% elif active_tab == 'personal' %}
+<div class="hc-card p-4">
+  <h2 class="h6 fw-bold mb-3">Personal &amp; Confidential Information</h2>
+  <dl class="row small mb-0">
+    <dt class="col-sm-3 text-muted">Personal Email</dt><dd class="col-sm-9">{{ employee.personal_email or '—' }}</dd>
+    <dt class="col-sm-3 text-muted">Mobile Phone</dt><dd class="col-sm-9">{{ employee.phone or '—' }}</dd>
+    <dt class="col-sm-3 text-muted">Home Address</dt><dd class="col-sm-9">{{ employee.address or '—' }}</dd>
+    <dt class="col-sm-3 text-muted">Emergency Contact</dt><dd class="col-sm-9">{{ employee.emergency_contact or '—' }}</dd>
+    <dt class="col-sm-3 text-muted">Date of Birth</dt><dd class="col-sm-9">{{ employee.date_of_birth.strftime('%d %b %Y') if employee.date_of_birth else '—' }}</dd>
+    <dt class="col-sm-3 text-muted">National ID (Masked)</dt>
+    <dd class="col-sm-9">
+      {% if confidential_access %}
+        {{ employee.national_id_masked }} <span class="hc-badge hc-badge-teal">Verified</span>
+      {% else %}
+        <span class="text-muted">Hidden (HR &amp; Self Only)</span>
+      {% endif %}
+    </dd>
+  </dl>
+</div>
+
+{% elif active_tab == 'employment' %}
+<div class="hc-card p-4">
+  <h2 class="h6 fw-bold mb-3">Employment &amp; Organisational Details</h2>
+  <dl class="row small mb-0">
+    <dt class="col-sm-3 text-muted">Designation</dt><dd class="col-sm-9">{{ employee.designation.title }} ({{ employee.designation.level }})</dd>
+    <dt class="col-sm-3 text-muted">Department</dt><dd class="col-sm-9">{{ employee.department.name }}</dd>
+    <dt class="col-sm-3 text-muted">Work Location</dt><dd class="col-sm-9">{{ employee.work_location }}</dd>
+    <dt class="col-sm-3 text-muted">Contract Type</dt><dd class="col-sm-9">{{ employee.employment_type }}</dd>
+    <dt class="col-sm-3 text-muted">Joining Date</dt><dd class="col-sm-9">{{ employee.joining_date.strftime('%d %B %Y') }}</dd>
+    <dt class="col-sm-3 text-muted">Compensation Band</dt>
+    <dd class="col-sm-9">
+      {% if confidential_access %}
+        <strong>{{ employee.compensation_band }}</strong>
+      {% else %}
+        <span class="text-muted">Confidential (HR &amp; Self Only)</span>
+      {% endif %}
+    </dd>
+  </dl>
+</div>
+
+{% elif active_tab == 'documents' %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="hc-card">
+      <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">Employee Documents</h2></div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Title</th><th>Category</th><th>Access</th><th class="text-end">File</th></tr></thead>
+          <tbody>
+            {% for doc in documents %}
+            <tr>
+              <td class="small fw-semibold">{{ doc.title }}</td>
+              <td class="small">{{ doc.category }}</td>
+              <td>
+                {% if doc.is_confidential %}<span class="hc-badge hc-badge-warning">Confidential</span>
+                {% else %}<span class="hc-badge hc-badge-muted">Standard</span>{% endif %}
+              </td>
+              <td class="text-end">
+                <a href="{{ url_for('employees.download_document', doc_id=doc.id) }}" class="btn btn-sm btn-outline-primary">Download</a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted small py-3">No documents uploaded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% if editable %}
+  <div class="col-lg-4">
+    <div class="hc-card p-3">
+      <h3 class="h6 fw-bold mb-2">Attach Document</h3>
+      <form method="post" action="{{ url_for('employees.upload_document', emp_id=employee.id) }}" enctype="multipart/form-data" class="d-grid gap-2">
+        <input type="text" name="title" class="form-control form-control-sm" placeholder="Document Title" required>
+        <select name="category" class="form-select form-select-sm">
+          <option value="Employment Contract">Employment Contract</option>
+          <option value="ID Proof">ID Proof</option>
+          <option value="Policy Acknowledgement">Policy Acknowledgement</option>
+          <option value="Appraisal Record">Appraisal Record</option>
+        </select>
+        <input type="file" name="file" class="form-control form-control-sm">
+        {% if current_user.role_slug == 'hr_manager' %}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="docConf" name="is_confidential">
+          <label class="form-check-label small" for="docConf">Mark Confidential</label>
+        </div>
+        {% endif %}
+        <button type="submit" class="btn btn-primary btn-sm">Upload Document</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% elif active_tab == 'attendance' %}
+<div class="hc-card">
+  <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">Recent Attendance Records</h2></div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Date</th><th>Check In</th><th>Check Out</th><th>Hours</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for a in attendance_records %}
+        <tr>
+          <td class="small">{{ a.work_date.strftime('%a, %d %b %Y') }}</td>
+          <td class="small">{{ a.check_in_time.strftime('%H:%M') if a.check_in_time else '—' }}</td>
+          <td class="small">{{ a.check_out_time.strftime('%H:%M') if a.check_out_time else '—' }}</td>
+          <td class="small">{{ a.hours_worked }}h</td>
+          <td><span class="hc-badge {% if a.status == 'Present' %}hc-badge-success{% elif a.status == 'Late' %}hc-badge-warning{% else %}hc-badge-danger{% endif %}">{{ a.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif active_tab == 'leave' %}
+<div class="hc-card">
+  <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">Leave History</h2></div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Reviewer Note</th></tr></thead>
+      <tbody>
+        {% for lr in leave_requests %}
+        <tr>
+          <td class="small fw-semibold">{{ lr.leave_type }}</td>
+          <td class="small">{{ lr.start_date.strftime('%d %b') }} – {{ lr.end_date.strftime('%d %b %Y') }}</td>
+          <td class="small">{{ lr.days_requested|int }}</td>
+          <td><span class="hc-badge {% if lr.status == 'Approved' %}hc-badge-success{% elif lr.status == 'Pending' %}hc-badge-warning{% else %}hc-badge-danger{% endif %}">{{ lr.status }}</span></td>
+          <td class="small text-muted">{{ lr.reviewer_comment or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted small py-3">No leave requests found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif active_tab == 'performance' %}
+<div class="hc-card p-4">
+  <h2 class="h6 fw-bold mb-3">Performance Reviews</h2>
+  {% for rev in reviews %}
+  <div class="p-3 rounded border mb-2 d-flex justify-content-between align-items-center">
+    <div>
+      <div class="fw-semibold small">{{ rev.cycle.name }} ({{ rev.cycle.period_label }})</div>
+      <div class="text-muted small">Reviewer: {{ rev.reviewer_name }} · Goals Progress: {{ rev.average_progress }}% · Status: {{ rev.status }}</div>
+    </div>
+    <a href="{{ url_for('performance.review_detail', review_id=rev.id) }}" class="btn btn-sm btn-outline-primary">Open Review</a>
+  </div>
+  {% else %}
+  <div class="text-muted small">No performance reviews recorded yet.</div>
+  {% endfor %}
+</div>
+
+{% elif active_tab == 'activity' %}
+<div class="hc-card p-4">
+  <h2 class="h6 fw-bold mb-3">Activity &amp; Audit History</h2>
+  {% for log in activity_logs %}
+  <div class="border-bottom py-2 small">
+    <div class="d-flex justify-content-between">
+      <strong>{{ log.action }}</strong>
+      <span class="text-muted">{{ log.created_at.strftime('%d %b %Y %H:%M') }}</span>
+    </div>
+    <div class="text-muted">{{ log.actor_name }} ({{ log.actor_role }}) · {{ log.details }}</div>
+  </div>
+  {% else %}
+  <div class="text-muted small">No audit entries for this profile.</div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

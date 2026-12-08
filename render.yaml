@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: hr-connect-hrms
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --worker-class gthread --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "false"
+      - key: SEED_DEMO_DATA
+        value: "false"
+      - key: HRCONNECT_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Paste your Supabase Transaction/Session Pooler PostgreSQL URI
+      - key: SUPABASE_URL
+        sync: false # Optional: https://<project-ref>.supabase.co
+      - key: SUPABASE_ANON_KEY
+        sync: false # Optional: Supabase anon public key
+      - key: ADMIN_BOOTSTRAP_EMAIL
+        value: hr.admin@yourcompany.com
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        sync: false # Set a strong initial HR Admin password
+      - key: ADMIN_BOOTSTRAP_NAME
+        value: HR Administrator

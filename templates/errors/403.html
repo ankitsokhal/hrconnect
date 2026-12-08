@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Access Restricted · HR Connect{% endblock %}
+{% block content %}
+<div class="hc-card p-5 text-center mx-auto" style="max-width:540px;">
+  <div class="hc-kpi-icon mx-auto mb-3" style="background:var(--hc-danger-soft); color:var(--hc-danger); width:56px; height:56px;">
+    <i data-lucide="shield-alert" style="width:28px;height:28px;"></i>
+  </div>
+  <h1 class="h4 fw-bold mb-2">403 · Role Permission Required</h1>
+  <p class="text-muted small mb-4">
+    Your current role (<strong>{{ current_user.role.name if current_user.is_authenticated else 'Guest' }}</strong>) does not have permission to access this protected resource or confidential record.
+  </p>
+  <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">Return to My Dashboard</a>
+</div>
+{% endblock %}

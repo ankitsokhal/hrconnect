@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Sign In · HR Connect{% endblock %}
+
+{% block auth_content %}
+<div class="min-vh-100 d-flex align-items-center py-4 px-3" style="background: var(--hc-bg);">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-10 col-xl-9">
+        <div class="hc-card overflow-hidden">
+          <div class="row g-0">
+            <!-- Left Brand Panel -->
+            <div class="col-md-5 p-4 p-lg-5 d-flex flex-column justify-content-between text-white" style="background: linear-gradient(155deg, #111827 0%, #312E81 55%, #0D9488 100%);">
+              <div>
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="hc-brand-mark" style="background: rgba(255,255,255,0.18);">HC</span>
+                    <span class="fw-bold fs-5">HR Connect</span>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-outline-light border-opacity-25" id="quickThemeToggle" aria-label="Toggle theme">
+                    <i id="themeToggleIcon" data-lucide="moon" style="width:15px;height:15px;"></i>
+                  </button>
+                </div>
+                <h1 class="h3 fw-bold mb-2">People. Processes. Performance. Connected.</h1>
+                <p class="small opacity-75 mb-4">
+                  A unified enterprise HRMS built to eliminate disjointed workflows, manual re-entry, and opaque reporting.
+                </p>
+                <ul class="list-unstyled small opacity-90 d-grid gap-2">
+                  <li class="d-flex align-items-center gap-2"><i data-lucide="check-circle-2" style="width:16px;height:16px;"></i> Role-specific dashboards &amp; RBAC</li>
+                  <li class="d-flex align-items-center gap-2"><i data-lucide="check-circle-2" style="width:16px;height:16px;"></i> Visual Kanban recruitment &amp; onboarding</li>
+                  <li class="d-flex align-items-center gap-2"><i data-lucide="check-circle-2" style="width:16px;height:16px;"></i> Self-service attendance, leave &amp; appraisals</li>
+                </ul>
+              </div>
+              <div class="pt-4 border-top border-white border-opacity-25 small opacity-75">
+                Enterprise HR Connect · Secure Role-Based Workspace
+              </div>
+            </div>
+
+            <!-- Right Form Panel -->
+            <div class="col-md-7 p-4 p-lg-5">
+              <div class="mb-3">
+                <h2 class="h4 fw-bold mb-1">Welcome back</h2>
+                <p class="text-muted small mb-0">Sign in with your HR-issued company email and password.</p>
+              </div>
+
+              {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                  {% for category, message in messages %}
+                  <div class="alert alert-{{ category }} py-2 small" role="alert">{{ message }}</div>
+                  {% endfor %}
+                {% endif %}
+              {% endwith %}
+
+              <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+                <div class="mb-3">
+                  <label for="loginEmail" class="form-label small fw-semibold">Company Email</label>
+                  <input type="email" class="form-control" id="loginEmail" name="email" value="{{ email }}" placeholder="name@company.com" required autofocus>
+                </div>
+
+                <div class="mb-3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <label for="loginPassword" class="form-label small fw-semibold mb-1">Password</label>
+                    <a href="{{ url_for('auth.forgot_password') }}" class="small">Forgot password?</a>
+                  </div>
+                  <div class="input-group">
+                    <input type="password" class="form-control" id="loginPassword" name="password" placeholder="Enter your password" required>
+                    <button class="btn btn-outline-secondary" type="button" data-toggle-password="loginPassword" aria-label="Show or hide password">
+                      <i data-lucide="eye" style="width:16px;height:16px;"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="rememberMe" name="remember" checked>
+                    <label class="form-check-label small" for="rememberMe">Remember me</label>
+                  </div>
+                  <a href="{{ url_for('auth.register') }}" class="small fw-medium">Need an account?</a>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">
+                  Sign In to HR Connect
+                </button>
+              </form>
+
+              <hr class="my-4">
+
+              <div class="p-3 rounded border small text-muted">
+                <strong>HR-Provisioned Access Only:</strong> Employee and staff logins are created exclusively by your HR Manager. Sign in with the company email and password provided by HR.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

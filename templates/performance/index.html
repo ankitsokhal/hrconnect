@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Performance Management · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Performance Management</h1>
+    <p class="text-muted small mb-0">Objectives, KPI progress, self-assessments, and qualitative manager feedback.</p>
+  </div>
+  {% if current_user.role_slug == 'hr_manager' %}
+  <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#cycleModal">+ Initiate Review Cycle</button>
+  {% endif %}
+</div>
+
+<!-- Active Cycles -->
+<div class="row g-3 mb-4">
+  {% for cyc in cycles %}
+  <div class="col-md-6">
+    <div class="hc-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="fw-bold">{{ cyc.name }}</span>
+        <span class="hc-badge hc-badge-teal">{{ cyc.status }}</span>
+      </div>
+      <div class="small text-muted">Period: {{ cyc.period_label }} · Submission Deadline: <strong>{{ cyc.deadline_date.strftime('%d %b %Y') }}</strong></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- My Performance Reviews -->
+<div class="hc-card mb-4">
+  <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">My Performance Reviews</h2></div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Cycle</th><th>Reviewer</th><th>Goal Completion</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for rev in my_reviews %}
+        <tr>
+          <td class="small fw-semibold">{{ rev.cycle.name }}</td>
+          <td class="small">{{ rev.reviewer_name }}</td>
+          <td style="width:200px;">
+            <div class="d-flex align-items-center gap-2">
+              <div class="progress flex-grow-1" style="height:8px;"><div class="progress-bar bg-primary" style="width:{{ rev.average_progress }}%;"></div></div>
+              <span class="small">{{ rev.average_progress }}%</span>
+            </div>
+          </td>
+          <td><span class="hc-badge {% if rev.status == 'Completed' %}hc-badge-success{% elif rev.status == 'Self-Submitted' %}hc-badge-primary{% elif rev.status == 'In Progress' %}hc-badge-warning{% else %}hc-badge-muted{% endif %}">{{ rev.status }}</span></td>
+          <td class="text-end"><a href="{{ url_for('performance.review_detail', review_id=rev.id) }}" class="btn btn-sm btn-primary">Open Review</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted small py-3">No reviews assigned to you.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if current_user.role_slug in ('hr_manager', 'line_manager') %}
+<div class="hc-card">
+  <div class="hc-card-header">
+    <h2 class="h6 fw-bold mb-0">{{ 'All Organisation Reviews' if current_user.role_slug == 'hr_manager' else 'My Team Appraisals' }}</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Employee</th><th>Cycle</th><th>Goals</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for rev in team_reviews %}
+        <tr>
+          <td>
+            <div class="fw-semibold small">{{ rev.employee.full_name }}</div>
+            <div class="text-muted" style="font-size:0.75rem;">{{ rev.employee.designation.title }}</div>
+          </td>
+          <td class="small">{{ rev.cycle.name }}</td>
+          <td class="small">{{ rev.average_progress }}%</td>
+          <td><span class="hc-badge {% if rev.status == 'Completed' %}hc-badge-success{% elif rev.status == 'Self-Submitted' %}hc-badge-primary{% elif rev.status == 'In Progress' %}hc-badge-warning{% else %}hc-badge-muted{% endif %}">{{ rev.status }}</span></td>
+          <td class="text-end">
+            <a href="{{ url_for('performance.review_detail', review_id=rev.id) }}" class="btn btn-sm btn-outline-primary">
+              {{ 'Evaluate' if rev.status == 'Self-Submitted' else 'View' }}
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if current_user.role_slug == 'hr_manager' %}
+<div class="modal fade" id="cycleModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title h6 fw-bold">Initiate Performance Cycle</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <form method="post" action="{{ url_for('performance.create_cycle') }}">
+        <div class="modal-body d-grid gap-2">
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="Cycle Name (e.g. Q1 2027 Check-In)" required>
+          <input type="text" name="period_label" class="form-control form-control-sm" placeholder="Period (e.g. Jan 2027 - Mar 2027)" required>
+          <label class="form-label small fw-semibold mb-0">Review Deadline</label>
+          <input type="date" name="deadline_date" class="form-control form-control-sm" required>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm">Launch Cycle</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

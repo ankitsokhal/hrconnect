@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ announcement.title }} · Communication{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('communication.index') }}" class="small text-muted">&larr; Back to Communication Centre</a>
+</div>
+
+<div class="hc-card p-4 p-lg-5 mx-auto" style="max-width:860px;">
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <span class="hc-badge {% if announcement.priority == 'Urgent' %}hc-badge-danger{% elif announcement.priority == 'Important' %}hc-badge-warning{% else %}hc-badge-teal{% endif %}">{{ announcement.priority }}</span>
+    <span class="hc-badge hc-badge-primary">{{ announcement.category }}</span>
+    <span class="hc-badge hc-badge-muted">Audience: {{ announcement.target_audience }}</span>
+    {% if announcement.is_archived %}<span class="hc-badge hc-badge-muted">Archived</span>{% endif %}
+  </div>
+
+  <h1 class="h3 fw-bold mb-2">{{ announcement.title }}</h1>
+  <div class="text-muted small mb-4">
+    Published by <strong>{{ announcement.author_name }}</strong> on {{ announcement.published_at.strftime('%d %B %Y') }}
+    {% if announcement.expiry_date %} · Valid until {{ announcement.expiry_date.strftime('%d %B %Y') }}{% endif %}
+  </div>
+
+  <div class="p-4 rounded border mb-4" style="background: var(--hc-surface-alt); line-height:1.7;">
+    {{ announcement.description }}
+  </div>
+
+  {% if current_user.role_slug == 'hr_manager' %}
+  <div class="border-top pt-4">
+    <h2 class="h6 fw-bold mb-3">Edit Announcement (HR Admin)</h2>
+    <form method="post" action="{{ url_for('communication.edit', ann_id=announcement.id) }}" class="d-grid gap-2">
+      <input type="text" name="title" class="form-control form-control-sm" value="{{ announcement.title }}" required>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <select name="category" class="form-select form-select-sm">
+            {% for c in ['Company', 'HR Notice', 'Policy Update', 'Holiday', 'Event', 'Reminder', 'Training'] %}
+            <option value="{{ c }}" {% if announcement.category == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <select name="target_audience" class="form-select form-select-sm">
+            {% for aud in ['All Staff', 'Managers', 'HR & Recruiters', 'Engineering', 'Product & Design', 'Customer Success'] %}
+            <option value="{{ aud }}" {% if announcement.target_audience == aud %}selected{% endif %}>{{ aud }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <select name="priority" class="form-select form-select-sm">
+            {% for p in ['Normal', 'Important', 'Urgent'] %}
+            <option value="{{ p }}" {% if announcement.priority == p %}selected{% endif %}>{{ p }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <textarea name="description" rows="4" class="form-control form-control-sm" required>{{ announcement.description }}</textarea>
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm">Save Updates</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

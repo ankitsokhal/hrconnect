@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Recruiter Dashboard · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Talent Acquisition Hub · {{ current_user.full_name }}</h1>
+    <p class="text-muted small mb-0">Recruitment Pipeline &amp; Onboarding Handover · {{ today.strftime('%A, %d %B %Y') }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('recruitment.index') }}" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="kanban" style="width:15px;height:15px;"></i> Open Kanban Pipeline
+    </a>
+    <a href="{{ url_for('recruitment.interviews') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
+      <i data-lucide="calendar-clock" style="width:15px;height:15px;"></i> Interview Schedule
+    </a>
+  </div>
+</div>
+
+<!-- Recruiter KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Open Vacancies</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-primary-soft); color:var(--hc-primary);">
+          <i data-lucide="briefcase" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ open_vacancies }}</div>
+      <div class="small text-muted mt-1">Active job requisitions</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Total Applicants</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-teal-soft); color:var(--hc-teal);">
+          <i data-lucide="users" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ total_applicants }}</div>
+      <div class="small text-muted mt-1">Across all hiring stages</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">In Active Evaluation</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-success-soft); color:var(--hc-success);">
+          <i data-lucide="user-check" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ shortlisted }}</div>
+      <div class="small text-muted mt-1">Shortlisted, Interview &amp; Assessment</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="hc-kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="hc-kpi-label">Interviews Scheduled</span>
+        <span class="hc-kpi-icon" style="background:var(--hc-warning-soft); color:var(--hc-warning);">
+          <i data-lucide="calendar-clock" style="width:18px;height:18px;"></i>
+        </span>
+      </div>
+      <div class="hc-kpi-value">{{ scheduled_interviews }}</div>
+      <div class="small text-muted mt-1">Upcoming panel rounds</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Recruitment Pipeline Funnel</h2>
+        <a href="{{ url_for('recruitment.index') }}" class="small">Manage Stages</a>
+      </div>
+      <div class="p-3">
+        <canvas id="recruiterFunnelChart" height="190"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Upcoming Interviews</h2>
+        <a href="{{ url_for('recruitment.interviews') }}" class="small">Full Calendar</a>
+      </div>
+      <div class="p-3">
+        {% for intr in upcoming_interviews %}
+        <div class="p-2 rounded border mb-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-semibold small">{{ intr.application.candidate.full_name }}</span>
+            <span class="hc-badge hc-badge-primary">{{ intr.mode }}</span>
+          </div>
+          <div class="text-muted" style="font-size:0.75rem;">
+            {{ intr.round_name }} · {{ intr.scheduled_for.strftime('%d %b %H:%M') }} · Panel: {{ intr.interviewer_name }}
+          </div>
+        </div>
+        {% else %}
+          <div class="text-muted small py-3 text-center">No upcoming interviews scheduled.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="hc-card">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Recent Candidate Activity</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Candidate</th>
+              <th>Vacancy</th>
+              <th>Stage</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for app_obj in recent_apps %}
+            <tr>
+              <td>
+                <div class="fw-semibold small">{{ app_obj.candidate.full_name }}</div>
+                <div class="text-muted" style="font-size:0.75rem;">{{ app_obj.candidate.source }}</div>
+              </td>
+              <td class="small">{{ app_obj.vacancy.title }}</td>
+              <td><span class="hc-badge hc-badge-teal">{{ app_obj.stage }}</span></td>
+              <td class="text-end">
+                <a href="{{ url_for('recruitment.candidate_detail', app_id=app_obj.id) }}" class="btn btn-sm btn-outline-primary">Profile</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="hc-card h-100">
+      <div class="hc-card-header">
+        <h2 class="h6 fw-bold mb-0">Hired → Onboarding Handover Queue</h2>
+        <span class="hc-badge hc-badge-success">{{ ready_handover|length }} Ready</span>
+      </div>
+      <div class="p-3">
+        {% for app_obj in ready_handover %}
+        <div class="p-3 rounded border mb-2">
+          <div class="fw-semibold small">{{ app_obj.candidate.full_name }}</div>
+          <div class="text-muted small mb-2">{{ app_obj.vacancy.title }} · {{ app_obj.vacancy.department.name }}</div>
+          <form method="post" action="{{ url_for('recruitment.handover_to_onboarding', app_id=app_obj.id) }}">
+            <button type="submit" class="btn btn-sm btn-teal w-100">Handover to Onboarding</button>
+          </form>
+        </div>
+        {% else %}
+          <div class="text-muted small text-center py-3">All hired candidates have been handed over to HR Onboarding.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const c = window.HRConnectTheme.getColors();
+  new Chart(document.getElementById('recruiterFunnelChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ stages|tojson }},
+      datasets: [{
+        label: 'Candidates',
+        data: {{ stage_counts|tojson }},
+        backgroundColor: c.teal,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: c.muted } },
+        y: { beginAtZero: true, ticks: { stepSize: 1, color: c.muted }, grid: { color: c.grid } }
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

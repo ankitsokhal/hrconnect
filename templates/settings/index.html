@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Settings &amp; Permissions · HR Connect{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h4 fw-bold mb-1">Settings, Appearance &amp; Security</h1>
+  <p class="text-muted small mb-0">Customise Day/Night theme preferences, manage your password, and inspect role permissions.</p>
+</div>
+
+{% if first_login %}
+<div class="alert alert-warning mb-4">
+  <strong>First Sign-In Security Notice:</strong> You signed in with a temporary HR-issued password. Please update your personal password below to secure your account.
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <!-- Theme Preference -->
+  <div class="col-lg-6">
+    <div class="hc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-2">Day &amp; Night Theme Preference</h2>
+      <p class="text-muted small mb-3">Saved to both your browser and user profile across sessions.</p>
+
+      <div class="d-grid gap-2 mb-3">
+        <button type="button" onclick="window.HRConnectTheme.setTheme('light')" class="btn btn-outline-secondary d-flex align-items-center justify-content-between p-3 text-start">
+          <span class="d-flex align-items-center gap-2"><i data-lucide="sun" style="width:18px;height:18px;"></i> <strong>Light Mode</strong> (Clean Slate #F8FAFC)</span>
+          <span class="hc-badge hc-badge-muted">Day</span>
+        </button>
+        <button type="button" onclick="window.HRConnectTheme.setTheme('dark')" class="btn btn-outline-secondary d-flex align-items-center justify-content-between p-3 text-start">
+          <span class="d-flex align-items-center gap-2"><i data-lucide="moon" style="width:18px;height:18px;"></i> <strong>Dark Mode</strong> (Deep Navy #0B1120)</span>
+          <span class="hc-badge hc-badge-primary">Night</span>
+        </button>
+        <button type="button" onclick="window.HRConnectTheme.setTheme('system')" class="btn btn-outline-secondary d-flex align-items-center justify-content-between p-3 text-start">
+          <span class="d-flex align-items-center gap-2"><i data-lucide="monitor" style="width:18px;height:18px;"></i> <strong>System Preference</strong> (Match OS)</span>
+          <span class="hc-badge hc-badge-teal">Auto</span>
+        </button>
+      </div>
+      <div class="small text-muted">Current server-saved preference: <strong>{{ current_user.theme_preference|title }}</strong></div>
+    </div>
+  </div>
+
+  <!-- Password Update -->
+  <div class="col-lg-6">
+    <div class="hc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-2">Account Security</h2>
+      <p class="text-muted small mb-3">Signed in as <strong>{{ current_user.email }}</strong> ({{ current_user.role.name }}).</p>
+      <form method="post" action="{{ url_for('settings.update_password') }}" class="d-grid gap-2">
+        <div>
+          <label class="form-label small fw-semibold">Current Password</label>
+          <input type="password" name="current_password" class="form-control form-control-sm" required>
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">New Password (min 8 chars)</label>
+          <input type="password" name="new_password" class="form-control form-control-sm" required>
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">Confirm New Password</label>
+          <input type="password" name="confirm_password" class="form-control form-control-sm" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm mt-2">Update Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Role Permissions Matrix -->
+<div class="hc-card mb-4">
+  <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">Role-Based Access Control (RBAC) Overview</h2></div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Role</th><th>Description</th><th>Granted Permissions</th></tr></thead>
+      <tbody>
+        {% for r in roles %}
+        <tr>
+          <td class="fw-semibold small">{{ r.name }} {% if r.slug == current_user.role_slug %}<span class="hc-badge hc-badge-teal">You</span>{% endif %}</td>
+          <td class="small text-muted">{{ r.description }}</td>
+          <td>
+            <div class="d-flex flex-wrap gap-1">
+              {% for p in r.permissions %}
+              <span class="hc-badge hc-badge-muted">{{ p.code }}</span>
+              {% endfor %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if current_user.role_slug == 'hr_manager' %}
+<div class="hc-card mb-4">
+  <div class="hc-card-header">
+    <h2 class="h6 fw-bold mb-0">HR Staff Login &amp; Role Provisioning ({{ managed_employees|length }})</h2>
+    <a href="{{ url_for('employees.create_employee') }}" class="btn btn-sm btn-primary">+ Provision New Employee</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Employee</th><th>Login Email</th><th>Assigned Role</th><th>Access Status</th><th class="text-end">Manage</th></tr></thead>
+      <tbody>
+        {% for emp in managed_employees %}
+        <tr>
+          <td class="small fw-semibold">{{ emp.full_name }} ({{ emp.employee_code }})</td>
+          <td class="small">{{ emp.work_email }}</td>
+          <td class="small">
+            {% if emp.user %}
+              <span class="hc-badge hc-badge-primary">{{ emp.user.role.name }}</span>
+            {% else %}
+              <span class="hc-badge hc-badge-muted">No Account</span>
+            {% endif %}
+          </td>
+          <td class="small">
+            {% if emp.user and emp.user.is_active_account %}
+              <span class="hc-badge hc-badge-success">Active</span>
+              {% if emp.user.must_change_password %}<span class="hc-badge hc-badge-warning">Temp PW</span>{% endif %}
+            {% else %}
+              <span class="hc-badge hc-badge-danger">Disabled</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('employees.profile', emp_id=emp.id) }}" class="btn btn-sm btn-outline-primary">Credentials / Role</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if audit_logs %}
+<div class="hc-card">
+  <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">System Audit Trail (HR Admin)</h2></div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for log in audit_logs %}
+        <tr>
+          <td class="small text-muted">{{ log.created_at.strftime('%d %b %H:%M') }}</td>
+          <td class="small fw-semibold">{{ log.actor_name }}</td>
+          <td class="small">{{ log.action }}</td>
+          <td class="small"><code>{{ log.target_entity }}</code></td>
+          <td class="small text-muted">{{ log.details }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Profile' if employee else 'Add Employee' }} · HR Connect{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('employees.profile', emp_id=employee.id) if employee else url_for('employees.directory') }}" class="small text-muted">
+    &larr; Back
+  </a>
+</div>
+
+<div class="hc-card p-4 mx-auto" style="max-width:840px;">
+  <h1 class="h4 fw-bold mb-1">{{ 'Edit Employee: ' ~ employee.full_name if employee else 'Create New Employee Record' }}</h1>
+  <p class="text-muted small mb-4">
+    {% if employee and not is_hr %}
+      Self-service editing is enabled for your personal contact details. Core employment fields are managed by HR.
+    {% else %}
+      Centralised employee form — changes are recorded in the system audit trail.
+    {% endif %}
+  </p>
+
+  <form method="post">
+    <div class="row g-3">
+      {% if not employee or is_hr %}
+      <div class="col-md-6">
+        <label for="firstName" class="form-label small fw-semibold">First Name</label>
+        <input type="text" class="form-control" id="firstName" name="first_name" value="{{ employee.first_name if employee else '' }}" required>
+      </div>
+      <div class="col-md-6">
+        <label for="lastName" class="form-label small fw-semibold">Last Name</label>
+        <input type="text" class="form-control" id="lastName" name="last_name" value="{{ employee.last_name if employee else '' }}" required>
+      </div>
+      {% if not employee %}
+      <div class="col-md-6">
+        <label for="workEmail" class="form-label small fw-semibold">Work Email</label>
+        <input type="email" class="form-control" id="workEmail" name="work_email" placeholder="alex.morgan@hrconnect.demo" required>
+      </div>
+      <div class="col-md-6">
+        <label for="joiningDate" class="form-label small fw-semibold">Joining Date</label>
+        <input type="date" class="form-control" id="joiningDate" name="joining_date" required>
+      </div>
+      {% endif %}
+      <div class="col-md-6">
+        <label for="departmentId" class="form-label small fw-semibold">Department</label>
+        <select class="form-select" id="departmentId" name="department_id" required>
+          {% for d in departments %}
+          <option value="{{ d.id }}" {% if employee and employee.department_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label for="designationId" class="form-label small fw-semibold">Designation</label>
+        <select class="form-select" id="designationId" name="designation_id" required>
+          {% for dg in designations %}
+          <option value="{{ dg.id }}" {% if employee and employee.designation_id == dg.id %}selected{% endif %}>{{ dg.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="managerId" class="form-label small fw-semibold">Reporting Manager</label>
+        <select class="form-select" id="managerId" name="manager_id">
+          <option value="">Executive Board</option>
+          {% for m in managers %}
+          <option value="{{ m.id }}" {% if employee and employee.manager_id == m.id %}selected{% endif %}>{{ m.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="empStatus" class="form-label small fw-semibold">Status</label>
+        <select class="form-select" id="empStatus" name="status">
+          {% for st in ['Active', 'Onboarding', 'On Leave', 'Inactive'] %}
+          <option value="{{ st }}" {% if employee and employee.status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="workLoc" class="form-label small fw-semibold">Work Location</label>
+        <input type="text" class="form-control" id="workLoc" name="work_location" value="{{ employee.work_location if employee else 'London Hybrid' }}">
+      </div>
+      <div class="col-md-6">
+        <label for="empType" class="form-label small fw-semibold">Employment Type</label>
+        <select class="form-select" id="empType" name="employment_type">
+          {% for et in ['Full-Time', 'Part-Time', 'Contract'] %}
+          <option value="{{ et }}" {% if employee and employee.employment_type == et %}selected{% endif %}>{{ et }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label for="compBand" class="form-label small fw-semibold">Compensation Band (Confidential)</label>
+        <input type="text" class="form-control" id="compBand" name="compensation_band" value="{{ employee.compensation_band if employee else 'Band L3 (£50,000)' }}">
+      </div>
+      {% endif %}
+
+      <div class="col-md-6">
+        <label for="phoneInput" class="form-label small fw-semibold">Phone Number</label>
+        <input type="text" class="form-control" id="phoneInput" name="phone" value="{{ employee.phone if employee else '' }}">
+      </div>
+      {% if not employee %}
+      <div class="col-12 mt-2">
+        <div class="p-3 rounded border" style="background: var(--hc-surface-alt);">
+          <h2 class="h6 fw-bold mb-1">Login Credential Provisioning (HR Only)</h2>
+          <p class="text-muted small mb-3">Employees can only sign in using the email, role, and password you issue here.</p>
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label for="roleSlug" class="form-label small fw-semibold">Assigned Role</label>
+              <select class="form-select form-select-sm" id="roleSlug" name="role_slug">
+                {% for r in roles %}
+                <option value="{{ r.slug }}" {% if r.slug == 'employee' %}selected{% endif %}>{{ r.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-7">
+              <label for="initialPassword" class="form-label small fw-semibold">Initial Password (min 8 chars, or auto-generate)</label>
+              <div class="input-group input-group-sm">
+                <input type="text" class="form-control" id="initialPassword" name="initial_password" placeholder="Leave blank to auto-generate">
+                <button type="button" class="btn btn-outline-primary" onclick="window.generateTempPassword('initialPassword')">Generate</button>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="mustChangePw" name="must_change_password" checked>
+                <label class="form-check-label small" for="mustChangePw">
+                  Require employee to set a personal password on first sign-in
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+      {% if employee %}
+      <div class="col-md-6">
+        <label for="personalEmail" class="form-label small fw-semibold">Personal Email</label>
+        <input type="email" class="form-control" id="personalEmail" name="personal_email" value="{{ employee.personal_email }}">
+      </div>
+      <div class="col-md-6">
+        <label for="addressInput" class="form-label small fw-semibold">Residential Address</label>
+        <input type="text" class="form-control" id="addressInput" name="address" value="{{ employee.address }}">
+      </div>
+      <div class="col-md-6">
+        <label for="emergencyInput" class="form-label small fw-semibold">Emergency Contact</label>
+        <input type="text" class="form-control" id="emergencyInput" name="emergency_contact" value="{{ employee.emergency_contact }}">
+      </div>
+      {% endif %}
+
+      <div class="col-12 pt-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary fw-semibold">{{ 'Save Changes' if employee else 'Create Employee' }}</button>
+        <a href="{{ url_for('employees.profile', emp_id=employee.id) if employee else url_for('employees.directory') }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

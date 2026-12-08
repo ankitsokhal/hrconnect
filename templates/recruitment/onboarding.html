@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Onboarding Checklists · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Employee Onboarding Checklists</h1>
+    <p class="text-muted small mb-0">Track compliance, IT provisioning, and induction tasks for new joiners.</p>
+  </div>
+  <a href="{{ url_for('recruitment.index') }}" class="btn btn-outline-secondary btn-sm">Recruitment Pipeline</a>
+</div>
+
+<div class="row g-3">
+  {% for emp in tracked_employees %}
+  {% set total = emp.onboarding_tasks|length %}
+  {% set done = emp.onboarding_tasks|selectattr('is_completed')|list|length %}
+  {% set pct = ((done / total) * 100)|round|int if total else 0 %}
+  <div class="col-lg-6">
+    <div class="hc-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="d-flex align-items-center gap-2">
+          <div class="hc-avatar" style="background:{{ emp.avatar_color }};">{{ emp.initials }}</div>
+          <div>
+            <a href="{{ url_for('employees.profile', emp_id=emp.id) }}" class="fw-bold text-decoration-none">{{ emp.full_name }}</a>
+            <div class="text-muted small">{{ emp.employee_code }} · {{ emp.designation.title }} · {{ emp.department.name }}</div>
+          </div>
+        </div>
+        <span class="hc-badge {% if emp.status == 'Active' %}hc-badge-success{% else %}hc-badge-teal{% endif %}">{{ emp.status }}</span>
+      </div>
+
+      <div class="mb-3">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>Completion Progress</span>
+          <strong>{{ done }} / {{ total }} ({{ pct }}%)</strong>
+        </div>
+        <div class="progress" style="height:8px;">
+          <div class="progress-bar bg-success" style="width: {{ pct }}%;"></div>
+        </div>
+      </div>
+
+      <div class="d-grid gap-2 mb-3">
+        {% for task in emp.onboarding_tasks %}
+        <form method="post" action="{{ url_for('onboarding.toggle_task', task_id=task.id) }}" class="d-flex justify-content-between align-items-center p-2 rounded border">
+          <div>
+            <div class="small fw-semibold {% if task.is_completed %}text-decoration-line-through text-muted{% endif %}">{{ task.title }}</div>
+            <div class="text-muted" style="font-size:0.72rem;">{{ task.category }} · Owner: {{ task.assigned_owner }} · Due: {{ task.due_date.strftime('%d %b') }}</div>
+          </div>
+          <button type="submit" class="btn btn-sm {% if task.is_completed %}btn-success{% else %}btn-outline-secondary{% endif %}">
+            {{ 'Done' if task.is_completed else 'Mark Done' }}
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+
+      <form method="post" action="{{ url_for('onboarding.add_task') }}" class="row g-2 border-top pt-3">
+        <input type="hidden" name="employee_id" value="{{ emp.id }}">
+        <div class="col-7">
+          <input type="text" name="title" class="form-control form-control-sm" placeholder="Add new onboarding task..." required>
+        </div>
+        <div class="col-3">
+          <select name="category" class="form-select form-select-sm">
+            <option value="HR Compliance">HR</option>
+            <option value="IT Setup">IT</option>
+            <option value="Induction">Induction</option>
+          </select>
+        </div>
+        <div class="col-2">
+          <button type="submit" class="btn btn-primary btn-sm w-100">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="hc-card p-5 text-center text-muted small">No active onboarding cohorts right now.</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

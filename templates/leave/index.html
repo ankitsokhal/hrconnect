@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Leave Management · HR Connect{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Leave Management &amp; Approvals</h1>
+    <p class="text-muted small mb-0">View leave balances, submit leave requests, and process team approvals.</p>
+  </div>
+</div>
+
+<!-- Leave Balance Cards -->
+<div class="row g-3 mb-4">
+  {% for bal in balances %}
+  <div class="col-md-4">
+    <div class="hc-kpi-card">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="hc-kpi-label">{{ bal.leave_type }} Leave Balance</span>
+        <span class="hc-badge hc-badge-teal">{{ bal.used_days|int }} used</span>
+      </div>
+      <div class="hc-kpi-value">{{ bal.remaining_days|int }} <span class="fs-6 fw-normal text-muted">/ {{ bal.total_days|int }} days</span></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Apply for Leave Form -->
+  <div class="col-lg-5">
+    <div class="hc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Apply for Leave</h2>
+      <form method="post" action="{{ url_for('leave.apply') }}" class="d-grid gap-3">
+        <div>
+          <label for="leaveType" class="form-label small fw-semibold">Leave Type</label>
+          <select id="leaveType" name="leave_type" class="form-select form-select-sm" required>
+            <option value="Annual">Annual Leave</option>
+            <option value="Sick">Sick Leave</option>
+            <option value="Personal">Personal Leave</option>
+          </select>
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label for="startDate" class="form-label small fw-semibold">Start Date</label>
+            <input type="date" id="startDate" name="start_date" class="form-control form-control-sm" value="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-6">
+            <label for="endDate" class="form-label small fw-semibold">End Date</label>
+            <input type="date" id="endDate" name="end_date" class="form-control form-control-sm" value="{{ today.isoformat() }}" required>
+          </div>
+        </div>
+        <div>
+          <label for="leaveReason" class="form-label small fw-semibold">Reason &amp; Handover Notes</label>
+          <textarea id="leaveReason" name="reason" rows="3" class="form-control form-control-sm" placeholder="Briefly describe your leave reason and coverage plan..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary fw-semibold">Submit Leave Request</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- My Leave History -->
+  <div class="col-lg-7">
+    <div class="hc-card h-100">
+      <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">My Leave History</h2></div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Decision Note</th></tr></thead>
+          <tbody>
+            {% for req in my_requests %}
+            <tr>
+              <td class="small fw-semibold">{{ req.leave_type }}</td>
+              <td class="small">{{ req.start_date.strftime('%d %b') }} – {{ req.end_date.strftime('%d %b %Y') }}</td>
+              <td class="small">{{ req.days_requested|int }}</td>
+              <td><span class="hc-badge {% if req.status == 'Approved' %}hc-badge-success{% elif req.status == 'Pending' %}hc-badge-warning{% else %}hc-badge-danger{% endif %}">{{ req.status }}</span></td>
+              <td class="small text-muted">{{ req.reviewer_comment or 'Awaiting review' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted small py-4">You have not submitted any leave requests yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if current_user.role_slug in ('hr_manager', 'line_manager') %}
+<!-- Approval Centre -->
+<div class="hc-card mb-4">
+  <div class="hc-card-header">
+    <h2 class="h6 fw-bold mb-0">Manager &amp; HR Approval Centre ({{ pending_approvals|length }} Pending)</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Employee</th><th>Type &amp; Dates</th><th>Reason</th><th>Decision</th></tr></thead>
+      <tbody>
+        {% for req in pending_approvals %}
+        <tr>
+          <td>
+            <div class="fw-semibold small">{{ req.employee.full_name }}</div>
+            <div class="text-muted" style="font-size:0.75rem;">{{ req.employee.department.name }}</div>
+          </td>
+          <td class="small">
+            <strong>{{ req.leave_type }}</strong> ({{ req.days_requested|int }}d)<br>
+            <span class="text-muted">{{ req.start_date.strftime('%d %b') }} – {{ req.end_date.strftime('%d %b %Y') }}</span>
+          </td>
+          <td class="small">{{ req.reason }}</td>
+          <td>
+            <div class="d-flex flex-wrap gap-2">
+              <form method="post" action="{{ url_for('leave.decision', req_id=req.id) }}" class="d-flex gap-1">
+                <input type="text" name="reviewer_comment" class="form-control form-control-sm" placeholder="Optional note..." style="width:140px;">
+                <button type="submit" name="decision" value="approve" class="btn btn-sm btn-success">Approve</button>
+                <button type="submit" name="decision" value="reject" class="btn btn-sm btn-outline-danger">Reject</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-center text-muted small py-4">No pending leave requests awaiting your approval.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if all_history %}
+<div class="hc-card">
+  <div class="hc-card-header"><h2 class="h6 fw-bold mb-0">Recently Processed Requests</h2></div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th>Status</th><th>Reviewer</th></tr></thead>
+      <tbody>
+        {% for h in all_history %}
+        <tr>
+          <td class="small fw-semibold">{{ h.employee.full_name }}</td>
+          <td class="small">{{ h.leave_type }} ({{ h.days_requested|int }}d)</td>
+          <td class="small">{{ h.start_date.strftime('%d %b') }} – {{ h.end_date.strftime('%d %b') }}</td>
+          <td><span class="hc-badge {% if h.status == 'Approved' %}hc-badge-success{% else %}hc-badge-danger{% endif %}">{{ h.status }}</span></td>
+          <td class="small text-muted">{{ h.reviewer_name }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found · HR Connect{% endblock %}
+{% block content %}
+<div class="hc-card p-5 text-center mx-auto" style="max-width:540px;">
+  <h1 class="h4 fw-bold mb-2">404 · Resource Not Found</h1>
+  <p class="text-muted small mb-4">The requested HR Connect page or record could not be found.</p>
+  <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">Return to Dashboard</a>
+</div>
+{% endblock %}
