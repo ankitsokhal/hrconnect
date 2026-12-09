@@ -90,16 +90,26 @@ def create_app(config_class=Config):
         return render_template("errors/404.html"), 404
 
     with app.app_context():
-        db.create_all()
-        _ensure_user_columns()
-        if not app.config.get("TESTING"):
-            if app.config.get("SEED_DEMO_DATA"):
-                seed_database(force=False)
-            else:
-                ensure_production_baseline(
-                    admin_email=app.config["ADMIN_BOOTSTRAP_EMAIL"],
-                    admin_password=app.config["ADMIN_BOOTSTRAP_PASSWORD"],
-                    admin_name=app.config["ADMIN_BOOTSTRAP_NAME"],
+        try:
+            db.create_all()
+            _ensure_user_columns()
+            if not app.config.get("TESTING"):
+                if app.config.get("SEED_DEMO_DATA"):
+                    seed_database(force=False)
+                else:
+                    ensure_production_baseline(
+                        admin_email=app.config["ADMIN_BOOTSTRAP_EMAIL"],
+                        admin_password=app.config["ADMIN_BOOTSTRAP_PASSWORD"],
+                        admin_name=app.config["ADMIN_BOOTSTRAP_NAME"],
+                    )
+        except Exception as exc:
+            db_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
+            if ".supabase.co:" in db_uri and "pooler.supabase.com" not in db_uri:
+                app.logger.error(
+                    "Supabase Direct host (db.<ref>.supabase.co) uses IPv6 and is unreachable from Render. "
+                    "Use the Supabase Session/Transaction Pooler URI (*.pooler.supabase.com) in DATABASE_URL."
                 )
+            app.logger.error("Database initialization failed: %s", exc)
+            raise
 
     return app
