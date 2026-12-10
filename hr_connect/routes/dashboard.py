@@ -21,6 +21,7 @@ from ..models import (
     PerformanceReview,
 )
 from ..permissions import announcement_visible_to_user
+from ..time_utils import today_ist
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -31,7 +32,7 @@ dashboard_bp = Blueprint("dashboard", __name__)
 def index():
     """Dispatch each persona to its purpose-built dashboard."""
     role = current_user.role_slug
-    today = date.today()
+    today = today_ist()
 
     if role == "hr_manager":
         return _hr_manager_dashboard(today)

@@ -31,6 +31,7 @@ from .models import (
     Role,
     User,
 )
+from .time_utils import now_ist, today_ist
 
 
 def _seed_roles_depts_desigs():
@@ -190,7 +191,7 @@ def ensure_production_baseline(admin_email: str, admin_password: str, admin_name
         work_location="Headquarters",
         employment_type="Full-Time",
         status="Active",
-        joining_date=date.today(),
+        joining_date=today_ist(),
         department_id=depts["HR"].id,
         designation_id=desigs["HR Operations Director"].id,
     )
@@ -224,8 +225,8 @@ def seed_database(force: bool = False) -> bool:
         db.drop_all()
         db.create_all()
 
-    today = date.today()
-    now = datetime.now()
+    today = today_ist()
+    now = now_ist()
 
     roles, depts, desigs = _seed_roles_depts_desigs()
 

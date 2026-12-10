@@ -5,6 +5,17 @@ from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .extensions import db
+from .time_utils import to_ist_naive
+
+
+class ISTDateTime(db.TypeDecorator):
+    """Normalize DateTime/Time values from the DB to naive IST datetimes on read."""
+
+    impl = db.DateTime
+    cache_ok = True
+
+    def process_result_value(self, value, dialect):
+        return to_ist_naive(value)
 
 
 def utcnow():
@@ -298,8 +309,8 @@ class AttendanceRecord(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     employee_id = db.Column(db.Integer, db.ForeignKey("employees.id"), nullable=False)
     work_date = db.Column(db.Date, nullable=False, index=True)
-    check_in_time = db.Column(db.DateTime, nullable=True)
-    check_out_time = db.Column(db.DateTime, nullable=True)
+    check_in_time = db.Column(ISTDateTime, nullable=True)
+    check_out_time = db.Column(ISTDateTime, nullable=True)
     hours_worked = db.Column(db.Float, default=0.0, nullable=False)
     status = db.Column(db.String(30), default="Present", nullable=False)  # Present, Late, Absent, On Leave
     notes = db.Column(db.String(200), default="")

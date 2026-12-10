@@ -4,18 +4,44 @@ import calendar
 from datetime import date, datetime, time
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy import inspect
 
 from ..extensions import db
 from ..models import AttendanceRecord, Employee
 from ..permissions import record_audit
+from ..time_utils import now_ist_aware, to_ist_naive, today_ist
 
 attendance_bp = Blueprint("attendance", __name__, url_prefix="/attendance")
+
+
+def _attendance_db_value(dt_aware: datetime, column_name: str):
+    """Format an aware IST datetime to match the actual attendance column type in DB."""
+    try:
+        cols = {c["name"]: c["type"] for c in inspect(db.engine).get_columns("attendance_records")}
+        col_type = cols.get(column_name)
+    except Exception:
+        col_type = None
+
+    if col_type is not None:
+        type_str = str(col_type).upper()
+        is_tz = (
+            bool(getattr(col_type, "timezone", False))
+            or "WITH TIME ZONE" in type_str
+            or "TIMESTAMPTZ" in type_str
+            or "TIMETZ" in type_str
+        )
+        if "TIME" in type_str and "TIMESTAMP" not in type_str and "DATETIME" not in type_str:
+            return dt_aware.timetz() if is_tz else dt_aware.time().replace(tzinfo=None)
+        if is_tz:
+            return dt_aware
+
+    return dt_aware.replace(tzinfo=None)
 
 
 @attendance_bp.route("")
 @login_required
 def index():
-    today = date.today()
+    today = today_ist()
     month = request.args.get("month", type=int) or today.month
     year = request.args.get("year", type=int) or today.year
     emp = current_user.employee
@@ -106,8 +132,10 @@ def check_in():
         flash("No linked employee profile found for attendance tracking.", "warning")
         return redirect(url_for("attendance.index"))
 
-    today = date.today()
-    now_local = datetime.now()
+    now_aware = now_ist_aware()
+    now_local = now_aware.replace(tzinfo=None)
+    today = now_aware.date()
+    db_check_in = _attendance_db_value(now_aware, "check_in_time")
     record = AttendanceRecord.query.filter_by(employee_id=emp.id, work_date=today).first()
     if record and record.check_in_time:
         flash("You have already checked in today.", "info")
@@ -115,13 +143,13 @@ def check_in():
 
     status = "Late" if now_local.time() > time(9, 15) else "Present"
     if record:
-        record.check_in_time = now_local
+        record.check_in_time = db_check_in
         record.status = status
     else:
         record = AttendanceRecord(
             employee_id=emp.id,
             work_date=today,
-            check_in_time=now_local,
+            check_in_time=db_check_in,
             status=status,
         )
         db.session.add(record)
@@ -145,8 +173,9 @@ def check_out():
         flash("No linked employee profile found.", "warning")
         return redirect(url_for("attendance.index"))
 
-    today = date.today()
-    now_local = datetime.now()
+    now_aware = now_ist_aware()
+    now_local = now_aware.replace(tzinfo=None)
+    today = now_aware.date()
     record = AttendanceRecord.query.filter_by(employee_id=emp.id, work_date=today).first()
     if not record or not record.check_in_time:
         flash("Please check in before checking out.", "warning")
@@ -156,8 +185,12 @@ def check_out():
         flash("You have already checked out today.", "info")
         return redirect(request.form.get("next") or url_for("attendance.index"))
 
-    record.check_out_time = now_local
-    diff_hours = max(0.1, round((now_local - record.check_in_time).total_seconds() / 3600.0, 2))
+    check_in_dt = to_ist_naive(record.check_in_time, fallback_date=record.work_date)
+    record.check_out_time = _attendance_db_value(now_aware, "check_out_time")
+    if check_in_dt is not None:
+        diff_hours = max(0.1, round((now_local - check_in_dt).total_seconds() / 3600.0, 2))
+    else:
+        diff_hours = 0.1
     record.hours_worked = diff_hours
 
     record_audit(
